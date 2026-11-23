@@ -50,6 +50,9 @@ public class Project {
     @Column(nullable = false, columnDefinition = "ENUM('LOW','MEDIUM','HIGH','CRITICAL')")
     private Priority priority = Priority.MEDIUM;
 
+    @Column(name = "completion_percentage", nullable = false, columnDefinition = "TINYINT UNSIGNED")
+    private Byte completionPercentage = 0;
+
     @Column(name = "start_date")
     private LocalDate startDate;
 
@@ -64,7 +67,7 @@ public class Project {
     @Column(name = "updated_at", nullable = false, columnDefinition = "TIMESTAMP")
     private LocalDateTime updatedAt;
 
-    protected Project() {
+    public Project() {
     }
 
     public Long getId() {
@@ -129,6 +132,14 @@ public class Project {
 
     public void setPriority(Priority priority) {
         this.priority = priority;
+    }
+
+    public Byte getCompletionPercentage() {
+        return completionPercentage;
+    }
+
+    public void setCompletionPercentage(Byte completionPercentage) {
+        this.completionPercentage = completionPercentage;
     }
 
     public LocalDate getStartDate() {

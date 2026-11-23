@@ -32,7 +32,7 @@ public class ProjectMember {
     @Column(name = "joined_at", nullable = false, columnDefinition = "TIMESTAMP")
     private LocalDateTime joinedAt;
 
-    protected ProjectMember() {
+    public ProjectMember() {
     }
 
     public ProjectMemberId getId() {

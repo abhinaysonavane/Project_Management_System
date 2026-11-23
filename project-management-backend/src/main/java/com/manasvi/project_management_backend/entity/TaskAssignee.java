@@ -32,7 +32,7 @@ public class TaskAssignee {
     @Column(name = "assigned_at", nullable = false, columnDefinition = "TIMESTAMP")
     private LocalDateTime assignedAt;
 
-    protected TaskAssignee() {
+    public TaskAssignee() {
     }
 
     public TaskAssigneeId getId() {

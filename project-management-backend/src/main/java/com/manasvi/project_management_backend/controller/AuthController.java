@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,6 +39,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
+    @PreAuthorize("permitAll()")
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {
         try {
             authenticationManager.authenticate(
@@ -53,6 +55,7 @@ public class AuthController {
     }
 
     @GetMapping("/me")
+    @PreAuthorize("isAuthenticated()")
     public AuthenticatedUserResponse currentUser(@AuthenticationPrincipal UserDetails principal) {
         User user = findUserByEmail(principal.getUsername());
         return toResponse(user);

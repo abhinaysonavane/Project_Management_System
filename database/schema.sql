@@ -91,6 +91,7 @@ CREATE TABLE projects (
     description TEXT,
     status ENUM('NOT_STARTED', 'IN_PROGRESS', 'ON_HOLD', 'COMPLETED') NOT NULL DEFAULT 'NOT_STARTED',
     priority ENUM('LOW', 'MEDIUM', 'HIGH', 'CRITICAL') NOT NULL DEFAULT 'MEDIUM',
+    completion_percentage TINYINT UNSIGNED NOT NULL DEFAULT 0,
     start_date DATE NULL,
     end_date DATE NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -99,6 +100,7 @@ CREATE TABLE projects (
     CONSTRAINT fk_projects_department FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE SET NULL,
     CONSTRAINT fk_projects_manager FOREIGN KEY (project_manager_id) REFERENCES users (id) ON DELETE SET NULL,
     CONSTRAINT fk_projects_creator FOREIGN KEY (created_by_id) REFERENCES users (id),
+    CONSTRAINT chk_projects_completion_percentage CHECK (completion_percentage <= 100),
     CONSTRAINT chk_projects_dates CHECK (end_date IS NULL OR start_date IS NULL OR end_date >= start_date)
 ) ENGINE=InnoDB;
 
@@ -120,6 +122,7 @@ CREATE TABLE tasks (
     status ENUM('PENDING', 'IN_PROGRESS', 'UNDER_REVIEW', 'COMPLETED') NOT NULL DEFAULT 'PENDING',
     priority ENUM('LOW', 'MEDIUM', 'HIGH', 'CRITICAL') NOT NULL DEFAULT 'MEDIUM',
     due_date DATE NULL,
+    completed_at TIMESTAMP NULL,
     progress_percent TINYINT UNSIGNED NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

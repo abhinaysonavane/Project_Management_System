@@ -32,7 +32,7 @@ public class Department {
     @Column(name = "updated_at", nullable = false, columnDefinition = "TIMESTAMP")
     private LocalDateTime updatedAt;
 
-    protected Department() {
+    public Department() {
     }
 
     public Long getId() {

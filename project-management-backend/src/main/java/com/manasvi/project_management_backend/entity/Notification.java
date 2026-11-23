@@ -40,7 +40,7 @@ public class Notification {
     @Column(name = "created_at", nullable = false, columnDefinition = "TIMESTAMP")
     private LocalDateTime createdAt;
 
-    protected Notification() {
+    public Notification() {
     }
 
     public Long getId() {

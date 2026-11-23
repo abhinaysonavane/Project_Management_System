@@ -49,6 +49,9 @@ public class Task {
     @Column(name = "due_date")
     private LocalDate dueDate;
 
+    @Column(name = "completed_at", columnDefinition = "TIMESTAMP")
+    private LocalDateTime completedAt;
+
     @Column(name = "progress_percent", nullable = false, columnDefinition = "TINYINT UNSIGNED")
     private Byte progressPercent = 0;
 
@@ -60,7 +63,7 @@ public class Task {
     @Column(name = "updated_at", nullable = false, columnDefinition = "TIMESTAMP")
     private LocalDateTime updatedAt;
 
-    protected Task() {
+    public Task() {
     }
 
     public Long getId() {
@@ -125,6 +128,14 @@ public class Task {
 
     public void setDueDate(LocalDate dueDate) {
         this.dueDate = dueDate;
+    }
+
+    public LocalDateTime getCompletedAt() {
+        return completedAt;
+    }
+
+    public void setCompletedAt(LocalDateTime completedAt) {
+        this.completedAt = completedAt;
     }
 
     public Byte getProgressPercent() {

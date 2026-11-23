@@ -58,7 +58,7 @@ public class User {
     @Column(name = "updated_at", nullable = false, columnDefinition = "TIMESTAMP")
     private LocalDateTime updatedAt;
 
-    protected User() {
+    public User() {
     }
 
     public Long getId() {

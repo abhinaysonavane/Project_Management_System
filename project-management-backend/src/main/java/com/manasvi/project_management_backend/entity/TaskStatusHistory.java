@@ -45,7 +45,7 @@ public class TaskStatusHistory {
     @Column(name = "created_at", nullable = false, columnDefinition = "TIMESTAMP")
     private LocalDateTime createdAt;
 
-    protected TaskStatusHistory() {
+    public TaskStatusHistory() {
     }
 
     public Long getId() {

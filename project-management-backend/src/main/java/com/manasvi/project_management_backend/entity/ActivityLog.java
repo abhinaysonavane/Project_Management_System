@@ -40,7 +40,7 @@ public class ActivityLog {
     @Column(name = "created_at", nullable = false, columnDefinition = "TIMESTAMP")
     private LocalDateTime createdAt;
 
-    protected ActivityLog() {
+    public ActivityLog() {
     }
 
     public Long getId() {
