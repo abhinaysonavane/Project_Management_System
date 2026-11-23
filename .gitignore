@@ -1,0 +1,18 @@
+﻿# Environment & Secrets
+.env
+.env.local
+application-local.properties
+
+# Backend (Maven / Java)
+project-management-backend/target/
+*.jar
+*.class
+
+# Frontend (Node / React)
+project-management-frontend/node_modules/
+project-management-frontend/dist/
+
+# IDEs
+.idea/
+.vscode/
+*.iml
