@@ -1,10 +1,13 @@
 import {
   Plus as Add,
   CircleCheck as CheckCircleOutline,
+  Download as DownloadOutlined,
   Pencil as EditOutlined,
+  FileText as FileTextOutlined,
   MessageSquareText as RateReviewOutlined,
   Send as SendOutlined,
   ListTodo as TaskAltOutlined,
+  Upload as UploadOutlined,
 } from 'lucide-react'
 import {
   Alert,
@@ -15,6 +18,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Divider,
   FormControl,
   FormControlLabel,
   InputLabel,
@@ -41,6 +45,15 @@ import { useFeedback } from '../context/FeedbackContext'
 import api from '../services/api'
 
 const emptyTask = { projectId: '', title: '', description: '', priority: 'MEDIUM', dueDate: '', assigneeIds: [] }
+const attachmentContentTypes = {
+  pdf: 'application/pdf',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+}
+const attachmentAccept = '.pdf,.jpg,.jpeg,.png,.docx,application/pdf,image/jpeg,image/png,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+const attachmentFormatMessage = 'Choose a PDF, JPEG, PNG, or DOCX file (.pdf, .jpg, .jpeg, .png, .docx).'
 
 function getErrorMessage(error) {
   return error.response?.data?.message || 'The request could not be completed.'
@@ -70,6 +83,14 @@ export default function TasksPage() {
   const [reviewRemarks, setReviewRemarks] = useState('')
   const [reviewBusy, setReviewBusy] = useState(false)
   const [operationTaskId, setOperationTaskId] = useState(null)
+  const [attachmentsTask, setAttachmentsTask] = useState(null)
+  const [attachments, setAttachments] = useState([])
+  const [attachmentsLoading, setAttachmentsLoading] = useState(false)
+  const [attachmentsError, setAttachmentsError] = useState('')
+  const [selectedAttachment, setSelectedAttachment] = useState(null)
+  const [attachmentUploadBusy, setAttachmentUploadBusy] = useState(false)
+  const [attachmentDownloadId, setAttachmentDownloadId] = useState(null)
+  const canViewAttachments = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'PROJECT_MANAGER', 'EMPLOYEE'].includes(user?.role)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -173,6 +194,92 @@ export default function TasksPage() {
     }
   }
 
+  const openAttachments = async (task) => {
+    setAttachmentsTask(task)
+    setAttachments([])
+    setAttachmentsError('')
+    setSelectedAttachment(null)
+    setAttachmentsLoading(true)
+    try {
+      const { data } = await api.get(`/tasks/${task.id}/attachments`)
+      setAttachments(data)
+    } catch (requestError) {
+      setAttachmentsError(getErrorMessage(requestError))
+      showToast(getErrorMessage(requestError), 'error')
+    } finally {
+      setAttachmentsLoading(false)
+    }
+  }
+
+  const refreshAttachments = async (taskId) => {
+    try {
+      const { data } = await api.get(`/tasks/${taskId}/attachments`)
+      setAttachments(data)
+      setAttachmentsError('')
+    } catch (requestError) {
+      setAttachmentsError(getErrorMessage(requestError))
+      throw requestError
+    }
+  }
+
+  const selectAttachment = (file) => {
+    if (!file) return
+    const extension = file.name.toLowerCase().split('.').pop()
+    const expectedContentType = attachmentContentTypes[extension]
+    if (!expectedContentType || file.type.toLowerCase() !== expectedContentType) {
+      setSelectedAttachment(null)
+      showToast(attachmentFormatMessage, 'error')
+      return
+    }
+    setSelectedAttachment(file)
+  }
+
+  const uploadAttachment = async () => {
+    if (!attachmentsTask || !selectedAttachment) return
+    setAttachmentUploadBusy(true)
+    const formData = new FormData()
+    formData.append('file', selectedAttachment)
+    try {
+      await api.post(`/tasks/${attachmentsTask.id}/attachments`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      setSelectedAttachment(null)
+      showToast('Document uploaded successfully')
+      try {
+        await refreshAttachments(attachmentsTask.id)
+      } catch (requestError) {
+        showToast(`Document uploaded, but the list could not be refreshed: ${getErrorMessage(requestError)}`, 'error')
+      }
+    } catch (requestError) {
+      showToast(getErrorMessage(requestError), 'error')
+    } finally {
+      setAttachmentUploadBusy(false)
+    }
+  }
+
+  const downloadAttachment = async (attachment) => {
+    if (!attachmentsTask) return
+    setAttachmentDownloadId(attachment.id)
+    try {
+      const { data } = await api.get(
+        `/tasks/${attachmentsTask.id}/attachments/${attachment.id}/download`,
+        { responseType: 'blob' },
+      )
+      const objectUrl = window.URL.createObjectURL(data)
+      const link = document.createElement('a')
+      link.href = objectUrl
+      link.download = attachment.fileName
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.URL.revokeObjectURL(objectUrl)
+    } catch (requestError) {
+      showToast(getErrorMessage(requestError), 'error')
+    } finally {
+      setAttachmentDownloadId(null)
+    }
+  }
+
   const review = async (approve) => {
     if (!reviewTask || (!approve && !reviewRemarks.trim())) return
     setReviewBusy(true)
@@ -268,6 +375,15 @@ export default function TasksPage() {
                         Start
                       </Button>
                     )}
+                    {isEmployee && canViewAttachments && (
+                      <Button
+                        size="small"
+                        startIcon={<FileTextOutlined />}
+                        onClick={() => openAttachments(task)}
+                      >
+                        Attachments
+                      </Button>
+                    )}
                     {isEmployee && task.status === 'IN_PROGRESS' && (
                       <>
                         <Button size="small" startIcon={<EditOutlined />} onClick={() => { setProgressTask(task); setProgressValue(task.progressPercent || 1) }}>Progress</Button>
@@ -283,6 +399,15 @@ export default function TasksPage() {
                     )}
                     {isManager && task.status === 'UNDER_REVIEW' && (
                       <Button size="small" startIcon={<RateReviewOutlined />} onClick={() => { setReviewTask(task); setReviewRemarks('') }}>Review</Button>
+                    )}
+                    {!isEmployee && canViewAttachments && (
+                      <Button
+                        size="small"
+                        startIcon={<FileTextOutlined />}
+                        onClick={() => openAttachments(task)}
+                      >
+                        Attachments
+                      </Button>
                     )}
                     {task.status === 'COMPLETED' && <CheckCircleOutline style={{ color: '#16A34A' }} aria-label="Completed" />}
                   </TableCell>
@@ -366,6 +491,102 @@ export default function TasksPage() {
             onClick={() => updateEmployeeTask(progressTask, 'IN_PROGRESS', progressValue)}
           >
             Save progress
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(attachmentsTask)}
+        onClose={() => !attachmentUploadBusy && !attachmentDownloadId && setAttachmentsTask(null)}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle>Task attachments</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            <Typography fontWeight={700}>{attachmentsTask?.title}</Typography>
+            {isEmployee && (
+              <Stack spacing={1}>
+                <Button
+                  component="label"
+                  variant="outlined"
+                  startIcon={<UploadOutlined />}
+                  disabled={attachmentUploadBusy}
+                >
+                  Choose file
+                  <input
+                    aria-label="Upload task attachment"
+                    hidden
+                    type="file"
+                    accept={attachmentAccept}
+                    onChange={(event) => {
+                      selectAttachment(event.target.files?.[0])
+                      event.target.value = ''
+                    }}
+                  />
+                  <Typography variant="caption" color="text.secondary">
+                    Supported formats: .pdf, .jpg, .jpeg, .png, .docx
+                  </Typography>
+                </Button>
+                {selectedAttachment && (
+                  <Typography variant="body2" color="text.secondary">
+                    Selected: {selectedAttachment.name}
+                  </Typography>
+                )}
+                <Button
+                  variant="contained"
+                  onClick={uploadAttachment}
+                  disabled={!selectedAttachment || attachmentUploadBusy}
+                >
+                  {attachmentUploadBusy ? 'Uploading…' : 'Upload attachment'}
+                </Button>
+                {attachmentUploadBusy && <LinearProgress aria-label="Upload progress" />}
+              </Stack>
+            )}
+            {isEmployee && <Divider />}
+            {attachmentsError && <Alert severity="error">{attachmentsError}</Alert>}
+            {attachmentsLoading ? (
+              <LinearProgress aria-label="Loading attachments" />
+            ) : attachments.length ? (
+              <Stack spacing={1.5}>
+                {attachments.map((attachment) => (
+                  <Stack
+                    key={attachment.id}
+                    direction={{ xs: 'column', sm: 'row' }}
+                    spacing={1}
+                    alignItems={{ sm: 'center' }}
+                    justifyContent="space-between"
+                  >
+                    <Box>
+                      <Typography fontWeight={600}>{attachment.fileName}</Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        Uploaded by {attachment.uploadedBy} · {new Date(attachment.uploadedAt).toLocaleString()}
+                      </Typography>
+                    </Box>
+                    {['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'PROJECT_MANAGER'].includes(user?.role) && (
+                      <Button
+                        size="small"
+                        startIcon={<DownloadOutlined />}
+                        disabled={attachmentDownloadId === attachment.id}
+                        onClick={() => downloadAttachment(attachment)}
+                      >
+                        {attachmentDownloadId === attachment.id ? 'Downloading…' : 'Download'}
+                      </Button>
+                    )}
+                  </Stack>
+                ))}
+              </Stack>
+            ) : (
+              !attachmentsLoading && !attachmentsError && <Typography color="text.secondary">No documents uploaded yet.</Typography>
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button
+            onClick={() => setAttachmentsTask(null)}
+            disabled={attachmentUploadBusy || Boolean(attachmentDownloadId)}
+          >
+            Close
           </Button>
         </DialogActions>
       </Dialog>

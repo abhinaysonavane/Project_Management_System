@@ -1,0 +1,12 @@
+package com.manasvi.project_management_backend.dto;
+
+import java.time.LocalDateTime;
+
+public record TaskAttachmentResponse(
+        Long id,
+        String fileName,
+        String uploadedBy,
+        LocalDateTime uploadedAt,
+        long fileSize
+) {
+}

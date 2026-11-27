@@ -16,3 +16,5 @@ project-management-frontend/dist/
 .idea/
 .vscode/
 *.iml
+
+project-management-backend/uploads/
