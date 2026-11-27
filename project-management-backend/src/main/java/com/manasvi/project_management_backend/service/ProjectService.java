@@ -2,6 +2,7 @@ package com.manasvi.project_management_backend.service;
 
 import com.manasvi.project_management_backend.dto.ProjectRequest;
 import com.manasvi.project_management_backend.dto.ProjectResponse;
+import com.manasvi.project_management_backend.dto.UserResponse;
 import com.manasvi.project_management_backend.entity.Department;
 import com.manasvi.project_management_backend.entity.Project;
 import com.manasvi.project_management_backend.entity.ProjectMember;
@@ -11,6 +12,7 @@ import com.manasvi.project_management_backend.exception.BadRequestException;
 import com.manasvi.project_management_backend.exception.ForbiddenException;
 import com.manasvi.project_management_backend.exception.ResourceNotFoundException;
 import com.manasvi.project_management_backend.mapper.ProjectMapper;
+import com.manasvi.project_management_backend.mapper.UserMapper;
 import com.manasvi.project_management_backend.repository.DepartmentRepository;
 import com.manasvi.project_management_backend.repository.ProjectMemberRepository;
 import com.manasvi.project_management_backend.repository.ProjectRepository;
@@ -20,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class ProjectService {
@@ -28,6 +32,7 @@ public class ProjectService {
     private final DepartmentRepository departmentRepository;
     private final UserRepository userRepository;
     private final ProjectMapper projectMapper;
+    private final UserMapper userMapper;
     private final NotificationService notificationService;
     private final ActivityLogService activityLogService;
 
@@ -37,6 +42,7 @@ public class ProjectService {
             DepartmentRepository departmentRepository,
             UserRepository userRepository,
             ProjectMapper projectMapper,
+            UserMapper userMapper,
             NotificationService notificationService,
             ActivityLogService activityLogService
     ) {
@@ -45,6 +51,7 @@ public class ProjectService {
         this.departmentRepository = departmentRepository;
         this.userRepository = userRepository;
         this.projectMapper = projectMapper;
+        this.userMapper = userMapper;
         this.notificationService = notificationService;
         this.activityLogService = activityLogService;
     }
@@ -176,6 +183,32 @@ public class ProjectService {
         projectMemberRepository.deleteByProject_IdAndUser_Id(projectId, userId);
         activityLogService.log(actor, "PROJECT", projectId, "PROJECT_MEMBER_REMOVED", userId.toString());
         return projectMapper.toResponse(project);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserResponse> findMembers(Long projectId, String actorEmail) {
+        User actor = getUserByEmail(actorEmail);
+        Project project = getProject(projectId);
+        ensureCanManageTeam(actor, project);
+        return projectMemberRepository.findByProject_Id(projectId).stream()
+                .map(ProjectMember::getUser)
+                .map(userMapper::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserResponse> findAvailableMembers(Long projectId, String actorEmail) {
+        User actor = getUserByEmail(actorEmail);
+        Project project = getProject(projectId);
+        ensureCanManageTeam(actor, project);
+        Set<Long> currentMemberIds = projectMemberRepository.findByProject_Id(projectId).stream()
+                .map(member -> member.getUser().getId())
+                .collect(Collectors.toSet());
+        return userRepository.findByRole_NameIn(Set.of("EMPLOYEE")).stream()
+                .filter(User::isActive)
+                .filter(user -> !currentMemberIds.contains(user.getId()))
+                .map(userMapper::toResponse)
+                .toList();
     }
 
     private void ensureCanView(User actor, Project project) {

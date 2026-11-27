@@ -1,0 +1,399 @@
+import {
+  Plus as Add,
+  CircleCheck as CheckCircleOutline,
+  Pencil as EditOutlined,
+  MessageSquareText as RateReviewOutlined,
+  Send as SendOutlined,
+  ListTodo as TaskAltOutlined,
+} from 'lucide-react'
+import {
+  Alert,
+  Box,
+  Button,
+  Checkbox,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  FormControl,
+  FormControlLabel,
+  InputLabel,
+  LinearProgress,
+  MenuItem,
+  Select,
+  Slider,
+  Skeleton,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import EmptyState from '../components/EmptyState'
+import PageHeader from '../components/PageHeader'
+import { StatusChip } from '../components/StatusChip'
+import { useAuth } from '../context/auth'
+import { useFeedback } from '../context/FeedbackContext'
+import api from '../services/api'
+
+const emptyTask = { projectId: '', title: '', description: '', priority: 'MEDIUM', dueDate: '', assigneeIds: [] }
+
+function getErrorMessage(error) {
+  return error.response?.data?.message || 'The request could not be completed.'
+}
+
+export default function TasksPage() {
+  const { user } = useAuth()
+  const showToast = useFeedback()
+  const canCreate = ['SUPER_ADMIN', 'ADMIN', 'PROJECT_MANAGER'].includes(user?.role)
+  const isEmployee = user?.role === 'EMPLOYEE'
+  const isManager = user?.role === 'PROJECT_MANAGER'
+  const [tasks, setTasks] = useState([])
+  const [projects, setProjects] = useState([])
+  const [projectMembers, setProjectMembers] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [priorityFilter, setPriorityFilter] = useState('ALL')
+  const [overdueOnly, setOverdueOnly] = useState(false)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [taskForm, setTaskForm] = useState(emptyTask)
+  const [saving, setSaving] = useState(false)
+  const [progressTask, setProgressTask] = useState(null)
+  const [progressValue, setProgressValue] = useState(0)
+  const [reviewTask, setReviewTask] = useState(null)
+  const [reviewRemarks, setReviewRemarks] = useState('')
+  const [reviewBusy, setReviewBusy] = useState(false)
+  const [operationTaskId, setOperationTaskId] = useState(null)
+
+  const loadData = useCallback(async () => {
+    setLoading(true)
+    try {
+      const [taskResponse, projectResponse] = await Promise.all([api.get('/tasks'), api.get('/projects')])
+      setTasks(taskResponse.data)
+      setProjects(projectResponse.data)
+      setError('')
+    } catch (requestError) {
+      setError(getErrorMessage(requestError))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    Promise.all([api.get('/tasks'), api.get('/projects')])
+      .then(([taskResponse, projectResponse]) => {
+        if (active) {
+          setTasks(taskResponse.data)
+          setProjects(projectResponse.data)
+          setError('')
+        }
+      })
+      .catch((requestError) => {
+        if (active) setError(getErrorMessage(requestError))
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [])
+
+  const filteredTasks = useMemo(() => {
+    const projectNames = new Map(projects.map((project) => [project.id, project.name]))
+    const term = search.trim().toLowerCase()
+    return tasks.filter((task) => {
+      const matchesText = !term
+        || task.title.toLowerCase().includes(term)
+        || projectNames.get(task.projectId)?.toLowerCase().includes(term)
+      return matchesText
+        && (statusFilter === 'ALL' || task.status === statusFilter)
+        && (priorityFilter === 'ALL' || task.priority === priorityFilter)
+        && (!overdueOnly || task.overdue)
+    })
+  }, [tasks, projects, search, statusFilter, priorityFilter, overdueOnly])
+
+  const projectNameById = useMemo(() => new Map(projects.map((project) => [project.id, project.name])), [projects])
+
+  const openCreate = () => {
+    const projectId = projects[0]?.id || ''
+    setTaskForm({ ...emptyTask, projectId })
+    setProjectMembers([])
+    setCreateOpen(true)
+    if (projectId) loadProjectMembers(projectId)
+  }
+
+  const loadProjectMembers = async (projectId) => {
+    try {
+      const { data } = await api.get(`/projects/${projectId}/members`)
+      setProjectMembers(data.filter((member) => member.role === 'EMPLOYEE' && member.active))
+    } catch (requestError) {
+      setProjectMembers([])
+      showToast(getErrorMessage(requestError), 'error')
+    }
+  }
+
+  const createTask = async (event) => {
+    event.preventDefault()
+    setSaving(true)
+    try {
+      await api.post('/tasks', {
+        ...taskForm,
+        projectId: Number(taskForm.projectId),
+        assigneeIds: taskForm.assigneeIds.map(Number),
+        dueDate: taskForm.dueDate || null,
+        title: taskForm.title.trim(),
+      })
+      showToast('Task created and assigned')
+      setCreateOpen(false)
+      await loadData()
+    } catch (requestError) {
+      showToast(getErrorMessage(requestError), 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const updateEmployeeTask = async (task, status, progressPercent) => {
+    setOperationTaskId(task.id)
+    try {
+      await api.patch(`/tasks/${task.id}/status`, { status, progressPercent })
+      showToast(status === 'UNDER_REVIEW' ? 'Task submitted for review' : 'Task progress updated')
+      setProgressTask(null)
+      await loadData()
+    } catch (requestError) {
+      showToast(getErrorMessage(requestError), 'error')
+    } finally {
+      setOperationTaskId(null)
+    }
+  }
+
+  const review = async (approve) => {
+    if (!reviewTask || (!approve && !reviewRemarks.trim())) return
+    setReviewBusy(true)
+    try {
+      if (approve) await api.post(`/tasks/${reviewTask.id}/approve`)
+      else await api.post(`/tasks/${reviewTask.id}/request-changes`, { remarks: reviewRemarks.trim() })
+      showToast(approve ? 'Task approved' : 'Changes requested')
+      setReviewTask(null)
+      setReviewRemarks('')
+      await loadData()
+    } catch (requestError) {
+      showToast(getErrorMessage(requestError), 'error')
+    } finally {
+      setReviewBusy(false)
+    }
+  }
+
+  const handleProjectChange = (projectId) => {
+    setTaskForm((current) => ({ ...current, projectId, assigneeIds: [] }))
+    setProjectMembers([])
+    if (projectId) loadProjectMembers(projectId)
+  }
+
+  const dueDateLabel = (task) => {
+    if (!task.dueDate) return '—'
+    return task.overdue ? <Typography component="span" color="error.main" fontWeight={700}>{task.dueDate} · Overdue</Typography> : task.dueDate
+  }
+
+  return (
+    <Stack spacing={3}>
+      <PageHeader
+        title="Tasks"
+        description="Plan assignments, track progress, and complete reviews."
+        actionLabel={canCreate ? 'Create task' : undefined}
+        actionIcon={<Add />}
+        onAction={openCreate}
+      />
+      {error && <Alert severity="error">{error}</Alert>}
+      <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} className="filter-toolbar">
+        <TextField label="Search tasks or projects" size="small" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <FormControl size="small" sx={{ minWidth: 165 }}>
+          <InputLabel>Status</InputLabel>
+          <Select label="Status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+            <MenuItem value="ALL">All statuses</MenuItem>
+            {['PENDING', 'IN_PROGRESS', 'UNDER_REVIEW', 'COMPLETED'].map((status) => <MenuItem key={status} value={status}>{status.replaceAll('_', ' ')}</MenuItem>)}
+          </Select>
+        </FormControl>
+        <FormControl size="small" sx={{ minWidth: 145 }}>
+          <InputLabel>Priority</InputLabel>
+          <Select label="Priority" value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)}>
+            <MenuItem value="ALL">All priorities</MenuItem>
+            {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((priority) => <MenuItem key={priority} value={priority}>{priority}</MenuItem>)}
+          </Select>
+        </FormControl>
+        <FormControlLabel control={<Checkbox checked={overdueOnly} onChange={(event) => setOverdueOnly(event.target.checked)} />} label="Overdue only" />
+      </Stack>
+
+      <Box className="content-card table-scroll">
+        {loading ? (
+          <Box sx={{ p: 2 }}><Skeleton height={50} /><Skeleton height={50} /><Skeleton height={50} /></Box>
+        ) : filteredTasks.length ? (
+          <Table aria-label="Tasks">
+            <TableHead>
+              <TableRow>
+                <TableCell>Task</TableCell><TableCell>Project</TableCell><TableCell>Status / Priority</TableCell>
+                <TableCell>Due date</TableCell><TableCell>Progress</TableCell><TableCell align="right">Actions</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {filteredTasks.map((task) => (
+                <TableRow key={task.id} hover>
+                  <TableCell>
+                    <Typography fontWeight={700}>{task.title}</Typography>
+                    {task.description && <Typography variant="caption" color="text.secondary">{task.description}</Typography>}
+                  </TableCell>
+                  <TableCell>{projectNameById.get(task.projectId) || `Project #${task.projectId}`}</TableCell>
+                  <TableCell><Stack spacing={0.75} alignItems="flex-start"><StatusChip value={task.status} /><StatusChip value={task.priority} /></Stack></TableCell>
+                  <TableCell>{dueDateLabel(task)}</TableCell>
+                  <TableCell sx={{ minWidth: 130 }}>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <LinearProgress variant="determinate" value={task.progressPercent || 0} sx={{ flex: 1 }} />
+                      <Typography variant="caption">{task.progressPercent || 0}%</Typography>
+                    </Stack>
+                  </TableCell>
+                  <TableCell align="right">
+                    {isEmployee && task.status === 'PENDING' && (
+                      <Button
+                        size="small"
+                        startIcon={<TaskAltOutlined />}
+                        disabled={operationTaskId === task.id}
+                        onClick={() => updateEmployeeTask(task, 'IN_PROGRESS')}
+                      >
+                        Start
+                      </Button>
+                    )}
+                    {isEmployee && task.status === 'IN_PROGRESS' && (
+                      <>
+                        <Button size="small" startIcon={<EditOutlined />} onClick={() => { setProgressTask(task); setProgressValue(task.progressPercent || 1) }}>Progress</Button>
+                        <Button
+                          size="small"
+                          startIcon={<SendOutlined />}
+                          disabled={operationTaskId === task.id}
+                          onClick={() => updateEmployeeTask(task, 'UNDER_REVIEW')}
+                        >
+                          Submit
+                        </Button>
+                      </>
+                    )}
+                    {isManager && task.status === 'UNDER_REVIEW' && (
+                      <Button size="small" startIcon={<RateReviewOutlined />} onClick={() => { setReviewTask(task); setReviewRemarks('') }}>Review</Button>
+                    )}
+                    {task.status === 'COMPLETED' && <CheckCircleOutline style={{ color: '#16A34A' }} aria-label="Completed" />}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : <EmptyState title="No tasks found" description="Try changing your filters or create a task for a project." />}
+      </Box>
+
+      <Dialog open={createOpen} onClose={() => !saving && setCreateOpen(false)} fullWidth maxWidth="sm">
+        <Box component="form" onSubmit={createTask}>
+          <DialogTitle>Create and assign task</DialogTitle>
+          <DialogContent>
+            <Stack spacing={2} sx={{ pt: 1 }}>
+              <FormControl fullWidth required>
+                <InputLabel>Project</InputLabel>
+                <Select label="Project" value={taskForm.projectId} onChange={(event) => handleProjectChange(event.target.value)}>
+                  {projects.map((project) => <MenuItem key={project.id} value={project.id}>{project.name}</MenuItem>)}
+                </Select>
+              </FormControl>
+              <TextField label="Task title" required inputProps={{ maxLength: 200 }} value={taskForm.title} onChange={(event) => setTaskForm({ ...taskForm, title: event.target.value })} />
+              <TextField label="Description" multiline minRows={2} value={taskForm.description} onChange={(event) => setTaskForm({ ...taskForm, description: event.target.value })} />
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                <FormControl fullWidth required>
+                  <InputLabel>Priority</InputLabel>
+                  <Select label="Priority" value={taskForm.priority} onChange={(event) => setTaskForm({ ...taskForm, priority: event.target.value })}>
+                    {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((priority) => <MenuItem key={priority} value={priority}>{priority}</MenuItem>)}
+                  </Select>
+                </FormControl>
+                <TextField label="Due date" type="date" fullWidth InputLabelProps={{ shrink: true }} value={taskForm.dueDate} onChange={(event) => setTaskForm({ ...taskForm, dueDate: event.target.value })} />
+              </Stack>
+              <FormControl fullWidth required>
+                <InputLabel>Assignees</InputLabel>
+                <Select
+                  multiple
+                  label="Assignees"
+                  value={taskForm.assigneeIds}
+                  onChange={(event) => setTaskForm({ ...taskForm, assigneeIds: event.target.value })}
+                  renderValue={(ids) => projectMembers.filter((member) => ids.includes(member.id)).map((member) => `${member.firstName} ${member.lastName}`).join(', ')}
+                >
+                  {projectMembers.map((member) => (
+                    <MenuItem key={member.id} value={member.id}>
+                      <Checkbox checked={taskForm.assigneeIds.includes(member.id)} />
+                      {member.firstName} {member.lastName}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              {!projectMembers.length && <Typography variant="caption" color="text.secondary">Add employees to the project team before assigning tasks.</Typography>}
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={() => setCreateOpen(false)} disabled={saving}>Cancel</Button>
+            <Button type="submit" variant="contained" disabled={saving || !taskForm.projectId || !taskForm.assigneeIds.length}>
+              {saving ? 'Creating…' : 'Create task'}
+            </Button>
+          </DialogActions>
+        </Box>
+      </Dialog>
+
+      <Dialog open={Boolean(progressTask)} onClose={() => !operationTaskId && setProgressTask(null)} fullWidth maxWidth="xs">
+        <DialogTitle>Update task progress</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary">{progressTask?.title}</Typography>
+          <Slider
+            aria-label="Task progress"
+            value={progressValue}
+            onChange={(_, value) => setProgressValue(value)}
+            valueLabelDisplay="auto"
+            min={1}
+            max={100}
+            sx={{ mt: 4 }}
+          />
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setProgressTask(null)} disabled={Boolean(operationTaskId)}>Cancel</Button>
+          <Button
+            variant="contained"
+            disabled={Boolean(operationTaskId)}
+            onClick={() => updateEmployeeTask(progressTask, 'IN_PROGRESS', progressValue)}
+          >
+            Save progress
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={Boolean(reviewTask)} onClose={() => !reviewBusy && setReviewTask(null)} fullWidth maxWidth="sm">
+        <DialogTitle>Review task</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            <Typography fontWeight={700}>{reviewTask?.title}</Typography>
+            <Typography variant="body2" color="text.secondary">Approve the submitted work or request changes with feedback.</Typography>
+            <TextField
+              label="Feedback remarks"
+              multiline
+              minRows={3}
+              required
+              value={reviewRemarks}
+              onChange={(event) => setReviewRemarks(event.target.value)}
+              inputProps={{ maxLength: 5000 }}
+              helperText="Required when requesting changes."
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setReviewTask(null)} disabled={reviewBusy}>Cancel</Button>
+          <Button color="warning" disabled={reviewBusy || !reviewRemarks.trim()} onClick={() => review(false)}>Request changes</Button>
+          <Button variant="contained" disabled={reviewBusy} onClick={() => review(true)}>Approve</Button>
+        </DialogActions>
+      </Dialog>
+    </Stack>
+  )
+}

@@ -28,13 +28,13 @@ public class DepartmentController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public List<DepartmentResponse> findAll() {
         return departmentService.findAll();
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public DepartmentResponse findById(@PathVariable Long id) {
         return departmentService.findById(id);
     }

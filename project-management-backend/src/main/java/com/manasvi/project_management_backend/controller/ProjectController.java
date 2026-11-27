@@ -2,6 +2,7 @@ package com.manasvi.project_management_backend.controller;
 
 import com.manasvi.project_management_backend.dto.ProjectRequest;
 import com.manasvi.project_management_backend.dto.ProjectResponse;
+import com.manasvi.project_management_backend.dto.UserResponse;
 import com.manasvi.project_management_backend.service.ProjectService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -89,5 +90,23 @@ public class ProjectController {
             @AuthenticationPrincipal UserDetails principal
     ) {
         return projectService.removeMember(projectId, userId, principal.getUsername());
+    }
+
+    @GetMapping("/{projectId}/members")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'PROJECT_MANAGER')")
+    public List<UserResponse> findMembers(
+            @PathVariable Long projectId,
+            @AuthenticationPrincipal UserDetails principal
+    ) {
+        return projectService.findMembers(projectId, principal.getUsername());
+    }
+
+    @GetMapping("/{projectId}/available-members")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'PROJECT_MANAGER')")
+    public List<UserResponse> findAvailableMembers(
+            @PathVariable Long projectId,
+            @AuthenticationPrincipal UserDetails principal
+    ) {
+        return projectService.findAvailableMembers(projectId, principal.getUsername());
     }
 }
