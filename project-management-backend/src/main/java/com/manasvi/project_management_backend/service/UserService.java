@@ -13,6 +13,7 @@ import com.manasvi.project_management_backend.mapper.UserMapper;
 import com.manasvi.project_management_backend.repository.DepartmentRepository;
 import com.manasvi.project_management_backend.repository.RoleRepository;
 import com.manasvi.project_management_backend.repository.UserRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +24,8 @@ import java.util.Set;
 @Service
 public class UserService {
     private static final Set<String> ADMIN_MANAGED_ROLES = Set.of("PROJECT_MANAGER", "EMPLOYEE");
+    private static final Set<String> SUPER_ADMIN_STATUS_ROLES =
+            Set.of("ADMIN", "PROJECT_MANAGER", "EMPLOYEE");
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final DepartmentRepository departmentRepository;
@@ -93,7 +96,17 @@ public class UserService {
     public UserResponse update(Long id, UserUpdateRequest request, String actorEmail) {
         User actor = getUserByEmail(actorEmail);
         User target = getUserById(id);
-        ensureTargetManageable(actor, target);
+        boolean hasProfileChanges = request.firstName() != null
+                || request.lastName() != null
+                || request.email() != null
+                || request.password() != null
+                || request.employeeCode() != null
+                || request.phone() != null
+                || request.departmentId() != null
+                || request.roleName() != null;
+        if (hasProfileChanges || request.active() == null) {
+            ensureTargetManageable(actor, target);
+        }
 
         if (request.email() != null) {
             String email = requireNotBlank(request.email(), "Email").toLowerCase();
@@ -110,7 +123,7 @@ public class UserService {
         if (request.lastName() != null) {
             target.setLastName(requireNotBlank(request.lastName(), "Last name"));
         }
-        if (request.password() != null) {
+        if (request.password() != null && !request.password().isBlank()) {
             target.setPasswordHash(passwordEncoder.encode(request.password()));
         }
         if (request.employeeCode() != null) {
@@ -128,27 +141,62 @@ public class UserService {
             validateAllowedRole(actor, request.roleName());
             target.setRole(getRole(request.roleName()));
         }
+        boolean previousActive = target.isActive();
+        if (request.active() != null) {
+            ensureStatusToggleAllowed(actor, target, request.active());
+            target.setActive(request.active());
+        }
 
         User saved = userRepository.save(target);
         if (!previousRole.equals(saved.getRole().getName())) {
             activityLogService.log(actor, "USER", saved.getId(), "USER_ROLE_UPDATED",
                     previousRole + " -> " + saved.getRole().getName());
         }
+        logStatusChange(actor, saved, previousActive);
         return userMapper.toResponse(saved);
     }
 
     @Transactional
     public UserResponse deactivate(Long id, String actorEmail) {
+        return updateStatus(id, false, actorEmail);
+    }
+
+    @Transactional
+    public UserResponse updateStatus(Long id, boolean active, String actorEmail) {
         User actor = getUserByEmail(actorEmail);
         User target = getUserById(id);
-        ensureTargetManageable(actor, target);
-        if (!target.isActive()) {
+        ensureStatusToggleAllowed(actor, target, active);
+        boolean previousActive = target.isActive();
+        if (previousActive == active) {
             return userMapper.toResponse(target);
         }
-        target.setActive(false);
+        target.setActive(active);
         User saved = userRepository.save(target);
-        activityLogService.log(actor, "USER", saved.getId(), "USER_DEACTIVATED", saved.getEmail());
+        logStatusChange(actor, saved, previousActive);
         return userMapper.toResponse(saved);
+    }
+
+    private void ensureStatusToggleAllowed(User actor, User target, boolean active) {
+        if (!active && actor.getId().equals(target.getId())) {
+            throw new BadRequestException("You cannot deactivate your own account");
+        }
+        String actorRole = actor.getRole().getName();
+        String targetRole = target.getRole().getName();
+        boolean allowed = switch (actorRole) {
+            case "SUPER_ADMIN" -> SUPER_ADMIN_STATUS_ROLES.contains(targetRole);
+            case "ADMIN" -> ADMIN_MANAGED_ROLES.contains(targetRole);
+            default -> false;
+        };
+        if (!allowed) {
+            throw new AccessDeniedException("You cannot change this user's active status");
+        }
+    }
+
+    private void logStatusChange(User actor, User target, boolean previousActive) {
+        if (previousActive != target.isActive()) {
+            String action = target.isActive() ? "USER_ACTIVATED" : "USER_DEACTIVATED";
+            activityLogService.log(actor, "USER", target.getId(), action, target.getEmail());
+        }
     }
 
     private void ensureTargetManageable(User actor, User target) {

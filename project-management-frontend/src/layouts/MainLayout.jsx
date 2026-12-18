@@ -48,6 +48,7 @@ const navItems = [
   { label: 'Dashboard', path: '/dashboard', icon: <DashboardOutlined />, roles: null },
   { label: 'Projects', path: '/projects', icon: <FolderOutlined />, roles: null },
   { label: 'Tasks', path: '/tasks', icon: <ChecklistOutlined />, roles: null },
+  { label: 'Daily updates', path: '/daily-updates', icon: <ChecklistOutlined />, roles: null },
   { label: 'Departments', path: '/departments', icon: <BusinessOutlined />, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { label: 'Users', path: '/users', icon: <GroupsOutlined />, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { label: 'Notifications', path: '/notifications', icon: <NotificationsOutlined />, roles: null },

@@ -2,8 +2,11 @@ package com.manasvi.project_management_backend.controller;
 
 import com.manasvi.project_management_backend.dto.ProjectRequest;
 import com.manasvi.project_management_backend.dto.ProjectResponse;
+import com.manasvi.project_management_backend.dto.CommentRequest;
+import com.manasvi.project_management_backend.dto.CommentResponse;
 import com.manasvi.project_management_backend.dto.UserResponse;
 import com.manasvi.project_management_backend.service.ProjectService;
+import com.manasvi.project_management_backend.service.CommentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -25,9 +28,31 @@ import java.util.List;
 @RequestMapping("/api/projects")
 public class ProjectController {
     private final ProjectService projectService;
+    private final CommentService commentService;
 
-    public ProjectController(ProjectService projectService) {
+    public ProjectController(ProjectService projectService, CommentService commentService) {
         this.projectService = projectService;
+        this.commentService = commentService;
+    }
+
+    @GetMapping("/{projectId}/comments")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'PROJECT_MANAGER')")
+    public List<CommentResponse> findComments(
+            @PathVariable Long projectId,
+            @AuthenticationPrincipal UserDetails principal
+    ) {
+        return commentService.findProjectComments(projectId, principal.getUsername());
+    }
+
+    @PostMapping("/{projectId}/comments")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'PROJECT_MANAGER')")
+    public CommentResponse addComment(
+            @PathVariable Long projectId,
+            @Valid @RequestBody CommentRequest request,
+            @AuthenticationPrincipal UserDetails principal
+    ) {
+        return commentService.addProjectComment(projectId, request, principal.getUsername());
     }
 
     @GetMapping

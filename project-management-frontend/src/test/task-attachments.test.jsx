@@ -13,6 +13,12 @@ vi.mock('../services/api', () => ({
     post: vi.fn(),
     patch: vi.fn(),
   },
+  createTaskComment: vi.fn(),
+  getTaskComments: vi.fn(),
+  createProjectComment: vi.fn(),
+  getProjectComments: vi.fn(),
+  createDailyWorkUpdate: vi.fn(),
+  getDailyWorkUpdates: vi.fn(),
 }))
 
 const task = {

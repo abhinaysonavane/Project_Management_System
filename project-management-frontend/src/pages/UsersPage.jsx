@@ -1,4 +1,4 @@
-import { Plus as Add, Ban as BlockOutlined, Pencil as EditOutlined } from 'lucide-react'
+import { Plus as Add, Pencil as EditOutlined } from 'lucide-react'
 import {
   Alert,
   Box,
@@ -9,12 +9,14 @@ import {
   DialogContent,
   DialogTitle,
   FormControl,
+  FormControlLabel,
   IconButton,
   InputLabel,
   MenuItem,
   Select,
   Skeleton,
   Stack,
+  Switch,
   Table,
   TableBody,
   TableCell,
@@ -30,7 +32,7 @@ import EmptyState from '../components/EmptyState'
 import PageHeader from '../components/PageHeader'
 import { useAuth } from '../context/auth'
 import { useFeedback } from '../context/FeedbackContext'
-import api from '../services/api'
+import api, { updateUserStatus } from '../services/api'
 
 const emptyForm = {
   firstName: '',
@@ -41,6 +43,21 @@ const emptyForm = {
   phone: '',
   departmentId: '',
   roleName: '',
+  active: true,
+}
+
+function canToggleUserStatus(currentUser, targetUser) {
+  if (!currentUser || !targetUser || currentUser.id == null || targetUser.id == null) return false
+  if (String(currentUser.id) === String(targetUser.id)) return false
+
+  const targetRole = targetUser.role
+  if (currentUser.role === 'SUPER_ADMIN') {
+    return ['ADMIN', 'PROJECT_MANAGER', 'EMPLOYEE'].includes(targetRole)
+  }
+  if (currentUser.role === 'ADMIN') {
+    return ['PROJECT_MANAGER', 'EMPLOYEE'].includes(targetRole)
+  }
+  return false
 }
 
 function getErrorMessage(error) {
@@ -62,7 +79,7 @@ export default function UsersPage() {
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
   const [confirming, setConfirming] = useState(null)
-  const [deactivating, setDeactivating] = useState(false)
+  const [togglingStatus, setTogglingStatus] = useState(false)
 
   const roles = currentUser?.role === 'SUPER_ADMIN' ? ['ADMIN'] : ['PROJECT_MANAGER', 'EMPLOYEE']
   const filterRoles = currentUser?.role === 'SUPER_ADMIN'
@@ -127,6 +144,7 @@ export default function UsersPage() {
       phone: item.phone || '',
       departmentId: item.departmentId || '',
       roleName: item.role,
+      active: item.active,
     } : { ...emptyForm, roleName: roles[0] })
     setDialogOpen(true)
   }
@@ -142,6 +160,9 @@ export default function UsersPage() {
       phone: form.phone.trim() || null,
       departmentId: form.departmentId ? Number(form.departmentId) : null,
       roleName: form.roleName,
+    }
+    if (selected && canToggleUserStatus(currentUser, selected)) {
+      requestBody.active = form.active
     }
     if (form.password) requestBody.password = form.password
 
@@ -161,18 +182,21 @@ export default function UsersPage() {
     }
   }
 
-  const deactivateUser = async () => {
+  const toggleUserStatus = async () => {
     if (!confirming) return
-    setDeactivating(true)
+    setTogglingStatus(true)
     try {
-      await api.patch(`/users/${confirming.id}/deactivate`)
-      showToast('User deactivated')
+      await updateUserStatus(confirming.user.id, confirming.active)
+      showToast(confirming.active ? 'User activated' : 'User deactivated')
+      if (selected?.id === confirming.user.id) {
+        setForm((current) => ({ ...current, active: confirming.active }))
+      }
       setConfirming(null)
       await loadData()
     } catch (requestError) {
       showToast(getErrorMessage(requestError), 'error')
     } finally {
-      setDeactivating(false)
+      setTogglingStatus(false)
     }
   }
 
@@ -219,6 +243,7 @@ export default function UsersPage() {
                 const canManage = currentUser?.role === 'SUPER_ADMIN'
                   ? item.role === 'ADMIN'
                   : ['PROJECT_MANAGER', 'EMPLOYEE'].includes(item.role)
+                const canToggleStatus = canToggleUserStatus(currentUser, item)
                 return (
                 <TableRow key={item.id} hover>
                   <TableCell>
@@ -231,12 +256,15 @@ export default function UsersPage() {
                   <TableCell><Chip size="small" label={item.active ? 'Active' : 'Inactive'} color={item.active ? 'success' : 'default'} /></TableCell>
                   <TableCell align="right">
                     {canManage && <Tooltip title="Edit"><IconButton aria-label={`Edit ${item.firstName} ${item.lastName}`} onClick={() => openDialog(item)}><EditOutlined /></IconButton></Tooltip>}
-                    {canManage && item.active && (
-                      <Tooltip title="Deactivate">
-                        <IconButton aria-label={`Deactivate ${item.firstName} ${item.lastName}`} color="error" onClick={() => setConfirming(item)}>
-                          <BlockOutlined />
-                        </IconButton>
-                      </Tooltip>
+                    {canToggleStatus && (
+                      <Button
+                        size="small"
+                        color={item.active ? 'error' : 'primary'}
+                        aria-label={`${item.active ? 'Deactivate' : 'Activate'} ${item.firstName} ${item.lastName}`}
+                        onClick={() => setConfirming({ user: item, active: !item.active })}
+                      >
+                        {item.active ? 'Deactivate' : 'Activate'}
+                      </Button>
                     )}
                   </TableCell>
                 </TableRow>
@@ -262,7 +290,7 @@ export default function UsersPage() {
                 type="password"
                 required={!selected}
                 fullWidth
-                inputProps={{ minLength: 8, maxLength: 72, autoComplete: 'new-password' }}
+                slotProps={{ htmlInput: { minLength: 8, maxLength: 72, autoComplete: 'new-password' } }}
                 value={form.password}
                 onChange={(event) => setForm({ ...form, password: event.target.value })}
               />
@@ -287,6 +315,18 @@ export default function UsersPage() {
                   {departments.map((department) => <MenuItem key={department.id} value={department.id}>{department.name}</MenuItem>)}
                 </Select>
               </FormControl>
+              {selected && canToggleUserStatus(currentUser, selected) && (
+                <FormControlLabel
+                  control={(
+                    <Switch
+                      checked={Boolean(form.active)}
+                      slotProps={{ input: { 'aria-label': 'User active status' } }}
+                      onChange={(event) => setConfirming({ user: selected, active: event.target.checked })}
+                    />
+                  )}
+                  label={form.active ? 'Active' : 'Inactive'}
+                />
+              )}
             </Stack>
           </DialogContent>
           <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -300,12 +340,12 @@ export default function UsersPage() {
 
       <ConfirmDialog
         open={Boolean(confirming)}
-        title="Deactivate user?"
-        message={`Deactivate ${confirming?.firstName} ${confirming?.lastName}? They will no longer be able to sign in.`}
-        confirmLabel="Deactivate"
-        loading={deactivating}
+        title={`${confirming?.active ? 'Activate' : 'Deactivate'} user?`}
+        message={`${confirming?.active ? 'Activate' : 'Deactivate'} ${confirming?.user?.firstName} ${confirming?.user?.lastName}?`}
+        confirmLabel={confirming?.active ? 'Activate' : 'Deactivate'}
+        loading={togglingStatus}
         onCancel={() => setConfirming(null)}
-        onConfirm={deactivateUser}
+        onConfirm={toggleUserStatus}
       />
     </Stack>
   )

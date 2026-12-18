@@ -1,0 +1,12 @@
+package com.manasvi.project_management_backend.repository;
+
+import com.manasvi.project_management_backend.entity.Comment;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+
+public interface CommentRepository extends JpaRepository<Comment, Long> {
+    List<Comment> findByTask_IdOrderByCreatedAtAsc(Long taskId);
+
+    List<Comment> findByProject_IdOrderByCreatedAtAsc(Long projectId);
+}

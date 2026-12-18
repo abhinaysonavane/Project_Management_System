@@ -2,6 +2,7 @@ package com.manasvi.project_management_backend.controller;
 
 import com.manasvi.project_management_backend.dto.UserCreateRequest;
 import com.manasvi.project_management_backend.dto.UserResponse;
+import com.manasvi.project_management_backend.dto.UserStatusUpdateRequest;
 import com.manasvi.project_management_backend.dto.UserUpdateRequest;
 import com.manasvi.project_management_backend.service.UserService;
 import jakarta.validation.Valid;
@@ -63,6 +64,16 @@ public class UserController {
             @AuthenticationPrincipal UserDetails principal
     ) {
         return userService.update(id, request, principal.getUsername());
+    }
+
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
+    public UserResponse updateStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody UserStatusUpdateRequest request,
+            @AuthenticationPrincipal UserDetails principal
+    ) {
+        return userService.updateStatus(id, request.active(), principal.getUsername());
     }
 
     @PatchMapping("/{id}/deactivate")

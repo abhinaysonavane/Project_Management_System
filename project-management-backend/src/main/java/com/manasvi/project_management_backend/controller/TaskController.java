@@ -2,10 +2,13 @@ package com.manasvi.project_management_backend.controller;
 
 import com.manasvi.project_management_backend.dto.TaskRequest;
 import com.manasvi.project_management_backend.dto.TaskResponse;
+import com.manasvi.project_management_backend.dto.CommentRequest;
+import com.manasvi.project_management_backend.dto.CommentResponse;
 import com.manasvi.project_management_backend.dto.TaskAttachmentResponse;
 import com.manasvi.project_management_backend.dto.TaskReviewRequest;
 import com.manasvi.project_management_backend.dto.TaskStatusUpdateRequest;
 import com.manasvi.project_management_backend.service.TaskAttachmentService;
+import com.manasvi.project_management_backend.service.CommentService;
 import com.manasvi.project_management_backend.service.TaskService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -39,10 +42,36 @@ import java.util.List;
 public class TaskController {
     private final TaskService taskService;
     private final TaskAttachmentService taskAttachmentService;
+    private final CommentService commentService;
 
-    public TaskController(TaskService taskService, TaskAttachmentService taskAttachmentService) {
+    public TaskController(
+            TaskService taskService,
+            TaskAttachmentService taskAttachmentService,
+            CommentService commentService
+    ) {
         this.taskService = taskService;
         this.taskAttachmentService = taskAttachmentService;
+        this.commentService = commentService;
+    }
+
+    @GetMapping("/{taskId}/comments")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'PROJECT_MANAGER', 'EMPLOYEE')")
+    public List<CommentResponse> findComments(
+            @PathVariable Long taskId,
+            @AuthenticationPrincipal UserDetails principal
+    ) {
+        return commentService.findTaskComments(taskId, principal.getUsername());
+    }
+
+    @PostMapping("/{taskId}/comments")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'PROJECT_MANAGER', 'EMPLOYEE')")
+    public CommentResponse addComment(
+            @PathVariable Long taskId,
+            @Valid @RequestBody CommentRequest request,
+            @AuthenticationPrincipal UserDetails principal
+    ) {
+        return commentService.addTaskComment(taskId, request, principal.getUsername());
     }
 
     @GetMapping

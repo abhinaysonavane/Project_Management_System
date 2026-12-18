@@ -42,7 +42,7 @@ import PageHeader from '../components/PageHeader'
 import { StatusChip } from '../components/StatusChip'
 import { useAuth } from '../context/auth'
 import { useFeedback } from '../context/FeedbackContext'
-import api from '../services/api'
+import api, { createTaskComment, getTaskComments } from '../services/api'
 
 const emptyTask = { projectId: '', title: '', description: '', priority: 'MEDIUM', dueDate: '', assigneeIds: [] }
 const attachmentContentTypes = {
@@ -90,6 +90,11 @@ export default function TasksPage() {
   const [selectedAttachment, setSelectedAttachment] = useState(null)
   const [attachmentUploadBusy, setAttachmentUploadBusy] = useState(false)
   const [attachmentDownloadId, setAttachmentDownloadId] = useState(null)
+  const [commentsTask, setCommentsTask] = useState(null)
+  const [comments, setComments] = useState([])
+  const [commentsLoading, setCommentsLoading] = useState(false)
+  const [commentText, setCommentText] = useState('')
+  const [commentSaving, setCommentSaving] = useState(false)
   const canViewAttachments = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'PROJECT_MANAGER', 'EMPLOYEE'].includes(user?.role)
 
   const loadData = useCallback(async () => {
@@ -280,6 +285,38 @@ export default function TasksPage() {
     }
   }
 
+  const openComments = async (task) => {
+    setCommentsTask(task)
+    setComments([])
+    setCommentText('')
+    setCommentsLoading(true)
+    try {
+      const { data } = await getTaskComments(task.id)
+      setComments(data)
+    } catch (requestError) {
+      showToast(getErrorMessage(requestError), 'error')
+    } finally {
+      setCommentsLoading(false)
+    }
+  }
+
+  const postComment = async (event) => {
+    event.preventDefault()
+    if (!commentsTask || !commentText.trim()) return
+    setCommentSaving(true)
+    try {
+      await createTaskComment(commentsTask.id, commentText.trim())
+      setCommentText('')
+      const { data } = await getTaskComments(commentsTask.id)
+      setComments(data)
+      showToast('Comment posted')
+    } catch (requestError) {
+      showToast(getErrorMessage(requestError), 'error')
+    } finally {
+      setCommentSaving(false)
+    }
+  }
+
   const review = async (approve) => {
     if (!reviewTask || (!approve && !reviewRemarks.trim())) return
     setReviewBusy(true)
@@ -365,6 +402,9 @@ export default function TasksPage() {
                     </Stack>
                   </TableCell>
                   <TableCell align="right">
+                    <Button size="small" startIcon={<RateReviewOutlined />} onClick={() => openComments(task)}>
+                      Comments
+                    </Button>
                     {isEmployee && task.status === 'PENDING' && (
                       <Button
                         size="small"
@@ -467,6 +507,55 @@ export default function TasksPage() {
             </Button>
           </DialogActions>
         </Box>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(commentsTask)}
+        onClose={() => !commentSaving && setCommentsTask(null)}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle>Task comments</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            <Typography fontWeight={700}>{commentsTask?.title}</Typography>
+            {commentsLoading ? (
+              <LinearProgress aria-label="Loading comments" />
+            ) : comments.length ? (
+              <Stack spacing={1.5}>
+                {comments.map((comment) => (
+                  <Box key={comment.id} sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 2 }}>
+                    <Typography variant="body2">{comment.content}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {comment.authorName} · {comment.authorRole.replaceAll('_', ' ')} · {new Date(comment.createdAt).toLocaleString()}
+                    </Typography>
+                  </Box>
+                ))}
+              </Stack>
+            ) : (
+              !commentsLoading && <Typography color="text.secondary">No comments yet.</Typography>
+            )}
+            <Box component="form" onSubmit={postComment}>
+              <Stack spacing={1.5}>
+                <TextField
+                  label="Add a comment"
+                  multiline
+                  minRows={2}
+                  required
+                  slotProps={{ htmlInput: { maxLength: 10000 } }}
+                  value={commentText}
+                  onChange={(event) => setCommentText(event.target.value)}
+                />
+                <Button type="submit" variant="contained" disabled={commentSaving || !commentText.trim()}>
+                  {commentSaving ? 'Posting…' : 'Post comment'}
+                </Button>
+              </Stack>
+            </Box>
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setCommentsTask(null)} disabled={commentSaving}>Close</Button>
+        </DialogActions>
       </Dialog>
 
       <Dialog open={Boolean(progressTask)} onClose={() => !operationTaskId && setProgressTask(null)} fullWidth maxWidth="xs">

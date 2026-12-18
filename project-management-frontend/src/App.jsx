@@ -5,6 +5,7 @@ import { useAuth } from './context/auth'
 import MainLayout from './layouts/MainLayout'
 import DashboardPage from './pages/DashboardPage'
 import DepartmentsPage from './pages/DepartmentsPage'
+import DailyUpdatesPage from './pages/DailyUpdatesPage'
 import LoginPage from './pages/LoginPage'
 import NotificationsPage from './pages/NotificationsPage'
 import ProjectsPage from './pages/ProjectsPage'
@@ -67,6 +68,7 @@ function App() {
                 />
                 <Route path="/projects" element={<ProjectsPage />} />
                 <Route path="/tasks" element={<TasksPage />} />
+                <Route path="/daily-updates" element={<DailyUpdatesPage />} />
                 <Route path="/notifications" element={<NotificationsPage />} />
               </Route>
             </Route>

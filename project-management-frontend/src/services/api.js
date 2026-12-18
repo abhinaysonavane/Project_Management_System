@@ -31,4 +31,32 @@ api.interceptors.response.use(
   },
 )
 
+export function updateUserStatus(id, active) {
+  return api.patch(`/users/${id}/status`, { active })
+}
+
+export function getTaskComments(taskId) {
+  return api.get(`/tasks/${taskId}/comments`)
+}
+
+export function createTaskComment(taskId, content) {
+  return api.post(`/tasks/${taskId}/comments`, { content })
+}
+
+export function getProjectComments(projectId) {
+  return api.get(`/projects/${projectId}/comments`)
+}
+
+export function createProjectComment(projectId, content) {
+  return api.post(`/projects/${projectId}/comments`, { content })
+}
+
+export function getDailyWorkUpdates(filters = {}) {
+  return api.get('/daily-updates', { params: filters })
+}
+
+export function createDailyWorkUpdate(update) {
+  return api.post('/daily-updates', update)
+}
+
 export default api

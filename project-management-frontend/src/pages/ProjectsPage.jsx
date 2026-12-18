@@ -3,6 +3,7 @@ import {
   Trash2 as DeleteOutline,
   UsersRound as GroupsOutlined,
   Pencil as EditOutlined,
+  MessageSquareText as CommentsOutlined,
   UserPlus as PersonAddAlt1,
   CircleMinus as RemoveCircleOutline,
 } from 'lucide-react'
@@ -39,7 +40,7 @@ import PageHeader from '../components/PageHeader'
 import { StatusChip } from '../components/StatusChip'
 import { useAuth } from '../context/auth'
 import { useFeedback } from '../context/FeedbackContext'
-import api from '../services/api'
+import api, { createProjectComment, getProjectComments } from '../services/api'
 
 const emptyProject = {
   name: '',
@@ -81,6 +82,11 @@ export default function ProjectsPage() {
   const [newMemberId, setNewMemberId] = useState('')
   const [memberBusy, setMemberBusy] = useState(false)
   const [removingMember, setRemovingMember] = useState(null)
+  const [commentsProject, setCommentsProject] = useState(null)
+  const [comments, setComments] = useState([])
+  const [commentsLoading, setCommentsLoading] = useState(false)
+  const [commentText, setCommentText] = useState('')
+  const [commentSaving, setCommentSaving] = useState(false)
 
   const loadProjects = useCallback(async () => {
     setLoading(true)
@@ -236,6 +242,38 @@ export default function ProjectsPage() {
     }
   }
 
+  const openComments = async (project) => {
+    setCommentsProject(project)
+    setComments([])
+    setCommentText('')
+    setCommentsLoading(true)
+    try {
+      const { data } = await getProjectComments(project.id)
+      setComments(data)
+    } catch (requestError) {
+      showToast(getErrorMessage(requestError), 'error')
+    } finally {
+      setCommentsLoading(false)
+    }
+  }
+
+  const postComment = async (event) => {
+    event.preventDefault()
+    if (!commentsProject || !commentText.trim()) return
+    setCommentSaving(true)
+    try {
+      await createProjectComment(commentsProject.id, commentText.trim())
+      setCommentText('')
+      const { data } = await getProjectComments(commentsProject.id)
+      setComments(data)
+      showToast('Comment posted')
+    } catch (requestError) {
+      showToast(getErrorMessage(requestError), 'error')
+    } finally {
+      setCommentSaving(false)
+    }
+  }
+
   return (
     <Stack spacing={3}>
       <PageHeader
@@ -287,6 +325,13 @@ export default function ProjectsPage() {
                   </TableCell>
                   <TableCell>{project.endDate || '—'}</TableCell>
                   <TableCell align="right">
+                    {user?.role !== 'EMPLOYEE' && (
+                      <Tooltip title="Project comments">
+                        <IconButton aria-label={`Comments for ${project.name}`} onClick={() => openComments(project)}>
+                          <CommentsOutlined />
+                        </IconButton>
+                      </Tooltip>
+                    )}
                     {canManageTeam && (
                       <Tooltip title="Manage team">
                         <IconButton aria-label={`Manage team for ${project.name}`} onClick={() => openTeam(project)}>
@@ -420,6 +465,55 @@ export default function ProjectsPage() {
           ) : !teamLoading && <EmptyState title="No team members" description="Add employees to this project to get started." />}
         </Box>
       </Drawer>
+
+      <Dialog
+        open={Boolean(commentsProject)}
+        onClose={() => !commentSaving && setCommentsProject(null)}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle>Project comments</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            <Typography fontWeight={700}>{commentsProject?.name}</Typography>
+            {commentsLoading ? (
+              <LinearProgress aria-label="Loading comments" />
+            ) : comments.length ? (
+              <Stack spacing={1.5}>
+                {comments.map((comment) => (
+                  <Box key={comment.id} sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 2 }}>
+                    <Typography variant="body2">{comment.content}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {comment.authorName} · {comment.authorRole.replaceAll('_', ' ')} · {new Date(comment.createdAt).toLocaleString()}
+                    </Typography>
+                  </Box>
+                ))}
+              </Stack>
+            ) : (
+              !commentsLoading && <Typography color="text.secondary">No comments yet.</Typography>
+            )}
+            <Box component="form" onSubmit={postComment}>
+              <Stack spacing={1.5}>
+                <TextField
+                  label="Add a comment"
+                  multiline
+                  minRows={2}
+                  required
+                  inputProps={{ maxLength: 10000 }}
+                  value={commentText}
+                  onChange={(event) => setCommentText(event.target.value)}
+                />
+                <Button type="submit" variant="contained" disabled={commentSaving || !commentText.trim()}>
+                  {commentSaving ? 'Posting…' : 'Post comment'}
+                </Button>
+              </Stack>
+            </Box>
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setCommentsProject(null)} disabled={commentSaving}>Close</Button>
+        </DialogActions>
+      </Dialog>
 
       <ConfirmDialog
         open={Boolean(confirming)}
