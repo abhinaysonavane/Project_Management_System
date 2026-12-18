@@ -4,9 +4,11 @@ export default function PageHeader({ title, description, actionLabel, onAction, 
   return (
     <Stack
       direction={{ xs: 'column', sm: 'row' }}
-      alignItems={{ xs: 'stretch', sm: 'center' }}
-      justifyContent="space-between"
       spacing={2}
+      sx={{
+        alignItems: { xs: 'stretch', sm: 'center' },
+        justifyContent: 'space-between',
+      }}
       className="page-header"
     >
       <Box>

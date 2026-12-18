@@ -85,7 +85,7 @@ export default function LoginPage() {
               onChange={(event) => setEmail(event.target.value)}
               error={Boolean(fieldErrors.email)}
               helperText={fieldErrors.email}
-              inputProps={{ 'aria-label': 'Work email' }}
+              slotProps={{ htmlInput: { 'aria-label': 'Work email' } }}
             />
             <TextField
               label="Password"
@@ -96,19 +96,21 @@ export default function LoginPage() {
               onChange={(event) => setPassword(event.target.value)}
               error={Boolean(fieldErrors.password)}
               helperText={fieldErrors.password}
-              inputProps={{ 'aria-label': 'Password' }}
-              InputProps={{
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <IconButton
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      onClick={() => setShowPassword((visible) => !visible)}
-                      edge="end"
-                    >
-                      {showPassword ? <VisibilityOff /> : <Visibility />}
-                    </IconButton>
-                  </InputAdornment>
-                ),
+              slotProps={{
+                htmlInput: { 'aria-label': 'Password' },
+                input: {
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        onClick={() => setShowPassword((visible) => !visible)}
+                        edge="end"
+                      >
+                        {showPassword ? <VisibilityOff /> : <Visibility />}
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                },
               }}
             />
             <Button type="submit" variant="contained" size="large" fullWidth disabled={submitting} sx={{ mt: 1, py: 1.35 }}>
@@ -117,7 +119,7 @@ export default function LoginPage() {
           </Stack>
         </Box>
 
-        <Typography variant="caption" color="text.secondary" textAlign="center" display="block" sx={{ mt: 3.5 }}>
+        <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 3.5, textAlign: 'center' }}>
           Secure access for Manasvi Tech Solutions
         </Typography>
       </Paper>

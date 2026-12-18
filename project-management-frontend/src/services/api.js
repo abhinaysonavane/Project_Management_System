@@ -59,4 +59,44 @@ export function createDailyWorkUpdate(update) {
   return api.post('/daily-updates', update)
 }
 
+export function getProjectMilestones(projectId) {
+  return api.get(`/projects/${projectId}/milestones`)
+}
+
+export function createProjectMilestone(projectId, milestone) {
+  return api.post(`/projects/${projectId}/milestones`, milestone)
+}
+
+export function updateProjectMilestone(projectId, milestoneId, milestone) {
+  return api.put(`/projects/${projectId}/milestones/${milestoneId}`, milestone)
+}
+
+export function setProjectMilestoneCompletion(projectId, milestoneId, completed) {
+  return api.patch(`/projects/${projectId}/milestones/${milestoneId}/completion`, { completed })
+}
+
+export function deleteProjectMilestone(projectId, milestoneId) {
+  return api.delete(`/projects/${projectId}/milestones/${milestoneId}`)
+}
+
+export function getProjectDocuments(projectId) {
+  return api.get(`/projects/${projectId}/documents`)
+}
+
+export function uploadProjectDocument(projectId, file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return api.post(`/projects/${projectId}/documents`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+}
+
+export function downloadProjectDocument(projectId, documentId) {
+  return api.get(`/projects/${projectId}/documents/${documentId}`, { responseType: 'blob' })
+}
+
+export function deleteProjectDocument(projectId, documentId) {
+  return api.delete(`/projects/${projectId}/documents/${documentId}`)
+}
+
 export default api

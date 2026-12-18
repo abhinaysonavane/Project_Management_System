@@ -393,10 +393,10 @@ export default function TasksPage() {
                     {task.description && <Typography variant="caption" color="text.secondary">{task.description}</Typography>}
                   </TableCell>
                   <TableCell>{projectNameById.get(task.projectId) || `Project #${task.projectId}`}</TableCell>
-                  <TableCell><Stack spacing={0.75} alignItems="flex-start"><StatusChip value={task.status} /><StatusChip value={task.priority} /></Stack></TableCell>
+                  <TableCell><Stack spacing={0.75} sx={{ alignItems: 'flex-start' }}><StatusChip value={task.status} /><StatusChip value={task.priority} /></Stack></TableCell>
                   <TableCell>{dueDateLabel(task)}</TableCell>
                   <TableCell sx={{ minWidth: 130 }}>
-                    <Stack direction="row" spacing={1} alignItems="center">
+                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                       <LinearProgress variant="determinate" value={task.progressPercent || 0} sx={{ flex: 1 }} />
                       <Typography variant="caption">{task.progressPercent || 0}%</Typography>
                     </Stack>
@@ -469,7 +469,7 @@ export default function TasksPage() {
                   {projects.map((project) => <MenuItem key={project.id} value={project.id}>{project.name}</MenuItem>)}
                 </Select>
               </FormControl>
-              <TextField label="Task title" required inputProps={{ maxLength: 200 }} value={taskForm.title} onChange={(event) => setTaskForm({ ...taskForm, title: event.target.value })} />
+              <TextField label="Task title" required slotProps={{ htmlInput: { maxLength: 200 } }} value={taskForm.title} onChange={(event) => setTaskForm({ ...taskForm, title: event.target.value })} />
               <TextField label="Description" multiline minRows={2} value={taskForm.description} onChange={(event) => setTaskForm({ ...taskForm, description: event.target.value })} />
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                 <FormControl fullWidth required>
@@ -478,7 +478,7 @@ export default function TasksPage() {
                     {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((priority) => <MenuItem key={priority} value={priority}>{priority}</MenuItem>)}
                   </Select>
                 </FormControl>
-                <TextField label="Due date" type="date" fullWidth InputLabelProps={{ shrink: true }} value={taskForm.dueDate} onChange={(event) => setTaskForm({ ...taskForm, dueDate: event.target.value })} />
+                <TextField label="Due date" type="date" fullWidth slotProps={{ inputLabel: { shrink: true } }} value={taskForm.dueDate} onChange={(event) => setTaskForm({ ...taskForm, dueDate: event.target.value })} />
               </Stack>
               <FormControl fullWidth required>
                 <InputLabel>Assignees</InputLabel>
@@ -643,8 +643,7 @@ export default function TasksPage() {
                     key={attachment.id}
                     direction={{ xs: 'column', sm: 'row' }}
                     spacing={1}
-                    alignItems={{ sm: 'center' }}
-                    justifyContent="space-between"
+                    sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}
                   >
                     <Box>
                       <Typography fontWeight={600}>{attachment.fileName}</Typography>
@@ -693,7 +692,7 @@ export default function TasksPage() {
               required
               value={reviewRemarks}
               onChange={(event) => setReviewRemarks(event.target.value)}
-              inputProps={{ maxLength: 5000 }}
+              slotProps={{ htmlInput: { maxLength: 5000 } }}
               helperText="Required when requesting changes."
             />
           </Stack>

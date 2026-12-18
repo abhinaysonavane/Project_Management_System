@@ -11,6 +11,7 @@ import NotificationsPage from './pages/NotificationsPage'
 import ProjectsPage from './pages/ProjectsPage'
 import TasksPage from './pages/TasksPage'
 import UsersPage from './pages/UsersPage'
+import ErrorBoundary from './components/ErrorBoundary'
 import ProtectedRoute from './routes/ProtectedRoute'
 import './App.css'
 
@@ -69,7 +70,14 @@ function App() {
                 <Route path="/projects" element={<ProjectsPage />} />
                 <Route path="/tasks" element={<TasksPage />} />
                 <Route path="/daily-updates" element={<DailyUpdatesPage />} />
-                <Route path="/notifications" element={<NotificationsPage />} />
+                <Route
+                  path="/notifications"
+                  element={(
+                    <ErrorBoundary>
+                      <NotificationsPage />
+                    </ErrorBoundary>
+                  )}
+                />
               </Route>
             </Route>
             <Route path="/" element={<HomeRedirect />} />

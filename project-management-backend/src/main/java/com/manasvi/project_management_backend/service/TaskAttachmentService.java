@@ -132,7 +132,7 @@ public class TaskAttachmentService {
         );
     }
 
-    private String validateFile(MultipartFile file) {
+    public static String validateFile(MultipartFile file) {
         String fileName = file.getOriginalFilename();
         if (file.isEmpty() || fileName == null || fileName.length() > 255) {
             throw new BadRequestException("Only non-empty PDF, JPEG, PNG, and DOCX files are allowed");

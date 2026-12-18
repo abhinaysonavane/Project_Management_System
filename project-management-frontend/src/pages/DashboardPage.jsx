@@ -33,7 +33,7 @@ import api from '../services/api'
 
 const metrics = [
   { key: 'totalProjects', label: 'Total projects', icon: <FolderOutlined />, color: '#3B82F6', path: '/projects' },
-  { key: 'ongoingProjects', label: 'Ongoing projects', icon: <Hourglass size="{20}"/>, color: '#F59E0B', path: '/projects' },
+  { key: 'ongoingProjects', label: 'Ongoing projects', icon: <Hourglass size={20} />, color: '#F59E0B', path: '/projects' },
   { key: 'completedProjects', label: 'Completed projects', icon: <TaskAltOutlined />, color: '#16A34A', path: '/projects' },
   { key: 'pendingTasks', label: 'Pending tasks', icon: <PendingActionsOutlined />, color: '#64748B', path: '/tasks' },
   { key: 'inProgressTasks', label: 'In progress', icon: <AssignmentTurnedInOutlined />, color: '#3B82F6', path: '/tasks' },
@@ -112,7 +112,7 @@ export default function DashboardPage() {
             <Card key={metric.key} className="kpi-card">
               <CardActionArea component={Link} to={metric.path} className="kpi-action">
                 <CardContent>
-                  <Stack direction="row" justifyContent="space-between" alignItems="center">
+                  <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
                     <Typography variant="body2" color="text.secondary">{metric.label}</Typography>
                     <Box className="metric-icon" sx={{ color: metric.color, bgcolor: `${metric.color}14` }}>{metric.icon}</Box>
                   </Stack>
@@ -125,12 +125,12 @@ export default function DashboardPage() {
 
       <Card className="content-card">
         <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-          <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
+          <Stack direction="row" sx={{ mb: 2, alignItems: 'center', justifyContent: 'space-between' }}>
             <Box>
               <Typography variant="h6">Recent activity</Typography>
               <Typography variant="body2" color="text.secondary">Your latest projects and tasks</Typography>
             </Box>
-            <ArrowForward size="{18}"/>
+            <ArrowForward size={18} />
           </Stack>
           {loading ? (
             <Box><Skeleton height={46} /><Skeleton height={46} /><Skeleton height={46} /></Box>
@@ -174,7 +174,7 @@ export default function DashboardPage() {
             <Stack spacing={2.25}>
               {projects.slice(0, 4).map((project) => (
                 <Box key={project.id}>
-                  <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.75 }}>
+                  <Stack direction="row" sx={{ mb: 0.75, justifyContent: 'space-between' }}>
                     <Typography variant="body2" fontWeight={600}>{project.name}</Typography>
                     <Typography variant="caption" color="text.secondary">{project.completionPercentage ?? 0}%</Typography>
                   </Stack>

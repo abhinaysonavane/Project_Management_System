@@ -27,6 +27,7 @@ import {
   ListItemText,
   Menu,
   MenuItem,
+  MenuList,
   Popover,
   Snackbar,
   Stack,
@@ -55,7 +56,19 @@ const navItems = [
 ]
 
 function getErrorMessage(error) {
-  return error.response?.data?.message || 'Something went wrong. Please try again.'
+  return error?.response?.data?.message || error?.message || 'Something went wrong. Please try again.'
+}
+
+function getNotificationList(data) {
+  if (!Array.isArray(data)) {
+    throw new Error('The notifications response was invalid.')
+  }
+  return data.filter((notification) => (
+    notification !== null
+    && typeof notification === 'object'
+    && !Array.isArray(notification)
+    && notification.id !== undefined
+  ))
 }
 
 export default function MainLayout() {
@@ -78,7 +91,7 @@ export default function MainLayout() {
   const loadNotifications = useCallback(async () => {
     try {
       const { data } = await api.get('/notifications')
-      setNotifications(data)
+      setNotifications(getNotificationList(data))
     } catch (error) {
       showToast(getErrorMessage(error), 'error')
     }
@@ -88,7 +101,7 @@ export default function MainLayout() {
     let active = true
     api.get('/notifications')
       .then(({ data }) => {
-        if (active) setNotifications(data)
+        if (active) setNotifications(getNotificationList(data))
       })
       .catch((error) => {
         if (active) showToast(getErrorMessage(error), 'error')
@@ -101,14 +114,20 @@ export default function MainLayout() {
     [user?.role],
   )
   const activeTitle = visibleNavItems.find((item) => item.path === location.pathname)?.label || 'Workspace'
-  const unreadCount = notifications.filter((notification) => !notification.readAt).length
+  const safeNotifications = Array.isArray(notifications) ? notifications : []
+  const unreadCount = safeNotifications.filter((notification) => !notification.readAt).length
   const width = desktopOpen ? drawerWidth : collapsedWidth
   const initials = `${user?.firstName?.[0] || ''}${user?.lastName?.[0] || ''}`.toUpperCase()
 
   const markRead = async (notification) => {
     try {
       const { data } = await api.patch(`/notifications/${notification.id}/read`)
-      setNotifications((current) => current.map((item) => item.id === data.id ? data : item))
+      if (!data || typeof data !== 'object' || data.id === undefined) {
+        throw new Error('The notification update response was invalid.')
+      }
+      setNotifications((current) => (
+        Array.isArray(current) ? current.map((item) => item.id === data.id ? data : item) : current
+      ))
       showToast('Notification marked as read')
     } catch (error) {
       showToast(getErrorMessage(error), 'error')
@@ -117,11 +136,11 @@ export default function MainLayout() {
 
   const drawerContents = (
     <Box className="sidebar-content">
-      <Stack direction="row" alignItems="center" spacing={1.5} className="brand-lockup">
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }} className="brand-lockup">
         <Box className="brand-mark">M</Box>
         {(isMobile || desktopOpen) && (
           <Box>
-            <Typography fontWeight={800} color="white" lineHeight={1.2}>Manasvi</Typography>
+            <Typography fontWeight={800} color="white" sx={{ lineHeight: 1.2 }}>Manasvi</Typography>
             <Typography variant="caption" sx={{ color: 'rgba(255,255,255,.62)' }}>Project Workspace</Typography>
           </Box>
         )}
@@ -226,27 +245,35 @@ export default function MainLayout() {
           onClose={() => setNotificationAnchor(null)}
           anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
           transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-          PaperProps={{ className: 'notification-popover' }}
+          slotProps={{ paper: { className: 'notification-popover' } }}
         >
-          <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ px: 2, py: 1.5 }}>
+          <Stack direction="row" sx={{ px: 2, py: 1.5, alignItems: 'center', justifyContent: 'space-between' }}>
             <Typography fontWeight={700}>Notifications</Typography>
             <Typography component={NavLink} to="/notifications" className="text-link" onClick={() => setNotificationAnchor(null)}>
               View all
             </Typography>
           </Stack>
           <Divider />
-          {notifications.slice(0, 5).length ? notifications.slice(0, 5).map((notification) => (
-            <MenuItem
-              key={notification.id}
-              onClick={() => notification.readAt ? navigate('/notifications') : markRead(notification)}
-              className={`notification-item ${notification.readAt ? '' : 'unread'}`}
-            >
-              <Box>
-                <Typography variant="body2" fontWeight={notification.readAt ? 500 : 700}>{notification.title}</Typography>
-                <Typography variant="caption" color="text.secondary">{notification.message}</Typography>
-              </Box>
-            </MenuItem>
-          )) : (
+          {safeNotifications.slice(0, 5).length ? (
+            <MenuList dense disablePadding>
+              {safeNotifications.slice(0, 5).map((notification) => (
+                <MenuItem
+                  key={notification.id}
+                  onClick={() => notification.readAt ? navigate('/notifications') : markRead(notification)}
+                  className={`notification-item ${notification.readAt ? '' : 'unread'}`}
+                >
+                  <Box>
+                    <Typography variant="body2" fontWeight={notification.readAt ? 500 : 700}>
+                      {typeof notification.title === 'string' ? notification.title : 'Notification'}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {typeof notification.message === 'string' ? notification.message : ''}
+                    </Typography>
+                  </Box>
+                </MenuItem>
+              ))}
+            </MenuList>
+          ) : (
             <Box className="notification-empty">
               <Typography variant="body2" color="text.secondary">You’re all caught up.</Typography>
             </Box>

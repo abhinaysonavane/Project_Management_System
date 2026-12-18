@@ -184,7 +184,7 @@ export default function DepartmentsPage() {
                 label="Department name"
                 required
                 autoFocus
-                inputProps={{ maxLength: 150 }}
+                slotProps={{ htmlInput: { maxLength: 150 } }}
                 value={form.name}
                 onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
               />
