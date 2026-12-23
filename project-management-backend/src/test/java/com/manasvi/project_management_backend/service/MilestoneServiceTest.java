@@ -73,9 +73,9 @@ class MilestoneServiceTest {
         assertEquals("Release", created.name());
         assertTrue(completed.completed());
         verify(milestoneRepository).delete(any(Milestone.class));
-        verify(activityLogService).log(admin, "MILESTONE", 8L, "MILESTONE_CREATED", "Release");
-        verify(activityLogService).log(admin, "MILESTONE", 8L, "MILESTONE_COMPLETED", "Release");
-        verify(activityLogService).log(admin, "MILESTONE", 8L, "MILESTONE_UPDATED", "Release 2");
+        verify(activityLogService).log(admin, "PROJECT", 3L, "MILESTONE_CREATED", "Release");
+        verify(activityLogService).log(admin, "PROJECT", 3L, "MILESTONE_COMPLETED", "Release");
+        verify(activityLogService).log(admin, "PROJECT", 3L, "MILESTONE_UPDATED", "Release 2");
     }
 
     @Test

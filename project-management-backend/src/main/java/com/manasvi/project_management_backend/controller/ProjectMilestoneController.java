@@ -70,6 +70,16 @@ public class ProjectMilestoneController {
         return milestoneService.updateCompletion(projectId, milestoneId, request, principal.getUsername());
     }
 
+    @PatchMapping("/{milestoneId}")
+    public MilestoneResponse patchCompletion(
+            @PathVariable Long projectId,
+            @PathVariable Long milestoneId,
+            @Valid @RequestBody MilestoneCompletionRequest request,
+            @AuthenticationPrincipal UserDetails principal
+    ) {
+        return milestoneService.updateCompletion(projectId, milestoneId, request, principal.getUsername());
+    }
+
     @DeleteMapping("/{milestoneId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(

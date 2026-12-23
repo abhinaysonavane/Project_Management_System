@@ -7,6 +7,7 @@ import com.manasvi.project_management_backend.dto.CommentResponse;
 import com.manasvi.project_management_backend.dto.TaskAttachmentResponse;
 import com.manasvi.project_management_backend.dto.TaskReviewRequest;
 import com.manasvi.project_management_backend.dto.TaskStatusUpdateRequest;
+import com.manasvi.project_management_backend.dto.TaskStatusHistoryResponse;
 import com.manasvi.project_management_backend.service.TaskAttachmentService;
 import com.manasvi.project_management_backend.service.CommentService;
 import com.manasvi.project_management_backend.service.TaskService;
@@ -87,6 +88,15 @@ public class TaskController {
             @AuthenticationPrincipal UserDetails principal
     ) {
         return taskService.findById(id, principal.getUsername());
+    }
+
+    @GetMapping("/{id}/status-history")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'PROJECT_MANAGER', 'EMPLOYEE')")
+    public List<TaskStatusHistoryResponse> findStatusHistory(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails principal
+    ) {
+        return taskService.findStatusHistory(id, principal.getUsername());
     }
 
     @PostMapping

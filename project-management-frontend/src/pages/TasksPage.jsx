@@ -42,7 +42,7 @@ import PageHeader from '../components/PageHeader'
 import { StatusChip } from '../components/StatusChip'
 import { useAuth } from '../context/auth'
 import { useFeedback } from '../context/FeedbackContext'
-import api, { createTaskComment, getTaskComments } from '../services/api'
+import api, { createTaskComment, getTaskComments, getTaskStatusHistory } from '../services/api'
 
 const emptyTask = { projectId: '', title: '', description: '', priority: 'MEDIUM', dueDate: '', assigneeIds: [] }
 const attachmentContentTypes = {
@@ -95,6 +95,10 @@ export default function TasksPage() {
   const [commentsLoading, setCommentsLoading] = useState(false)
   const [commentText, setCommentText] = useState('')
   const [commentSaving, setCommentSaving] = useState(false)
+  const [historyTask, setHistoryTask] = useState(null)
+  const [statusHistory, setStatusHistory] = useState([])
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyError, setHistoryError] = useState('')
   const canViewAttachments = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'PROJECT_MANAGER', 'EMPLOYEE'].includes(user?.role)
 
   const loadData = useCallback(async () => {
@@ -317,6 +321,22 @@ export default function TasksPage() {
     }
   }
 
+  const openStatusHistory = async (task) => {
+    setHistoryTask(task)
+    setStatusHistory([])
+    setHistoryError('')
+    setHistoryLoading(true)
+    try {
+      const { data } = await getTaskStatusHistory(task.id)
+      setStatusHistory(data)
+    } catch (requestError) {
+      setHistoryError(getErrorMessage(requestError))
+      showToast(getErrorMessage(requestError), 'error')
+    } finally {
+      setHistoryLoading(false)
+    }
+  }
+
   const review = async (approve) => {
     if (!reviewTask || (!approve && !reviewRemarks.trim())) return
     setReviewBusy(true)
@@ -402,6 +422,7 @@ export default function TasksPage() {
                     </Stack>
                   </TableCell>
                   <TableCell align="right">
+                    <Button size="small" onClick={() => openStatusHistory(task)}>History</Button>
                     <Button size="small" startIcon={<RateReviewOutlined />} onClick={() => openComments(task)}>
                       Comments
                     </Button>
@@ -701,6 +722,42 @@ export default function TasksPage() {
           <Button onClick={() => setReviewTask(null)} disabled={reviewBusy}>Cancel</Button>
           <Button color="warning" disabled={reviewBusy || !reviewRemarks.trim()} onClick={() => review(false)}>Request changes</Button>
           <Button variant="contained" disabled={reviewBusy} onClick={() => review(true)}>Approve</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(historyTask)}
+        onClose={() => !historyLoading && setHistoryTask(null)}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle>Status history · {historyTask?.title}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={1.5} sx={{ pt: 1 }}>
+            {historyError && <Alert severity="error">{historyError}</Alert>}
+            {historyLoading ? (
+              <LinearProgress aria-label="Loading status history" />
+            ) : statusHistory.length ? (
+              statusHistory.map((entry) => (
+                <Box key={entry.id} sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 2 }}>
+                  <Typography fontWeight={700}>
+                    {entry.fromStatus ? entry.fromStatus.replaceAll('_', ' ') : 'Created'}
+                    {' → '}
+                    {entry.toStatus.replaceAll('_', ' ')}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {entry.changedByName || 'Former user'} · {new Date(entry.createdAt).toLocaleString()}
+                  </Typography>
+                  {entry.comment && <Typography variant="body2" sx={{ mt: 0.5 }}>{entry.comment}</Typography>}
+                </Box>
+              ))
+            ) : (
+              !historyError && <Typography color="text.secondary">No status changes recorded.</Typography>
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setHistoryTask(null)} disabled={historyLoading}>Close</Button>
         </DialogActions>
       </Dialog>
     </Stack>

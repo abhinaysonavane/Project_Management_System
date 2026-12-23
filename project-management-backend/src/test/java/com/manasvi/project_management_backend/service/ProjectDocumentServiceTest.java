@@ -124,6 +124,15 @@ class ProjectDocumentServiceTest {
         assertThrows(BadRequestException.class, () -> service.upload(
                 3L, new MockMultipartFile("file", "image.png", "image/jpeg", new byte[]{1}),
                 "admin@example.com"));
+        assertThrows(BadRequestException.class, () -> service.upload(
+                3L,
+                new MockMultipartFile(
+                        "file",
+                        "large.pdf",
+                        "application/pdf",
+                        new byte[10 * 1024 * 1024 + 1]
+                ),
+                "admin@example.com"));
         verify(documentRepository, never()).save(any());
     }
 

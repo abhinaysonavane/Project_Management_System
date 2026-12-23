@@ -3,6 +3,7 @@ package com.manasvi.project_management_backend.service;
 import com.manasvi.project_management_backend.dto.TaskResponse;
 import com.manasvi.project_management_backend.dto.TaskReviewRequest;
 import com.manasvi.project_management_backend.dto.TaskStatusUpdateRequest;
+import com.manasvi.project_management_backend.dto.TaskStatusHistoryResponse;
 import com.manasvi.project_management_backend.entity.Project;
 import com.manasvi.project_management_backend.entity.Role;
 import com.manasvi.project_management_backend.entity.Task;
@@ -70,6 +71,49 @@ class TaskServiceTest {
 
     @InjectMocks
     private TaskService taskService;
+
+    @Test
+    void assignedEmployeeCanReadTaskStatusHistoryWithActorAndRemarks() {
+        User employee = userWithRole(9L, "EMPLOYEE");
+        employee.setFirstName("Ada");
+        employee.setLastName("Employee");
+        Task task = new Task();
+        task.setId(11L);
+        TaskStatusHistory change = new TaskStatusHistory();
+        change.setId(21L);
+        change.setTask(task);
+        change.setChangedBy(employee);
+        change.setFromStatus(TaskStatus.PENDING);
+        change.setToStatus(TaskStatus.IN_PROGRESS);
+        change.setComment("Started work");
+        when(userRepository.findByEmail("employee@example.com")).thenReturn(Optional.of(employee));
+        when(taskRepository.findById(11L)).thenReturn(Optional.of(task));
+        when(taskAssigneeRepository.existsByTask_IdAndUser_Id(11L, 9L)).thenReturn(true);
+        when(taskStatusHistoryRepository.findByTask_IdOrderByCreatedAtAsc(11L)).thenReturn(List.of(change));
+
+        List<TaskStatusHistoryResponse> history =
+                taskService.findStatusHistory(11L, "employee@example.com");
+
+        assertEquals(1, history.size());
+        assertEquals(TaskStatus.PENDING, history.get(0).fromStatus());
+        assertEquals(TaskStatus.IN_PROGRESS, history.get(0).toStatus());
+        assertEquals("Ada Employee", history.get(0).changedByName());
+        assertEquals("Started work", history.get(0).comment());
+    }
+
+    @Test
+    void unassignedEmployeeCannotReadTaskStatusHistory() {
+        User employee = userWithRole(9L, "EMPLOYEE");
+        Task task = new Task();
+        task.setId(11L);
+        when(userRepository.findByEmail("employee@example.com")).thenReturn(Optional.of(employee));
+        when(taskRepository.findById(11L)).thenReturn(Optional.of(task));
+        when(taskAssigneeRepository.existsByTask_IdAndUser_Id(11L, 9L)).thenReturn(false);
+
+        assertThrows(com.manasvi.project_management_backend.exception.ForbiddenException.class,
+                () -> taskService.findStatusHistory(11L, "employee@example.com"));
+        verify(taskStatusHistoryRepository, never()).findByTask_IdOrderByCreatedAtAsc(11L);
+    }
 
     @Test
     void requestingChangesReturnsTaskToInProgressAndRecordsFeedback() {

@@ -72,7 +72,7 @@ export function updateProjectMilestone(projectId, milestoneId, milestone) {
 }
 
 export function setProjectMilestoneCompletion(projectId, milestoneId, completed) {
-  return api.patch(`/projects/${projectId}/milestones/${milestoneId}/completion`, { completed })
+  return api.patch(`/projects/${projectId}/milestones/${milestoneId}`, { completed })
 }
 
 export function deleteProjectMilestone(projectId, milestoneId) {
@@ -81,6 +81,14 @@ export function deleteProjectMilestone(projectId, milestoneId) {
 
 export function getProjectDocuments(projectId) {
   return api.get(`/projects/${projectId}/documents`)
+}
+
+export function getActivityLogs(filters = {}) {
+  return api.get('/activity-logs', { params: filters })
+}
+
+export function getTaskStatusHistory(taskId) {
+  return api.get(`/tasks/${taskId}/status-history`)
 }
 
 export function uploadProjectDocument(projectId, file) {
@@ -92,7 +100,7 @@ export function uploadProjectDocument(projectId, file) {
 }
 
 export function downloadProjectDocument(projectId, documentId) {
-  return api.get(`/projects/${projectId}/documents/${documentId}`, { responseType: 'blob' })
+  return api.get(`/projects/${projectId}/documents/${documentId}/download`, { responseType: 'blob' })
 }
 
 export function deleteProjectDocument(projectId, documentId) {

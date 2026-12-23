@@ -1,19 +1,23 @@
+import { lazy, Suspense } from 'react'
 import { CssBaseline, ThemeProvider, createTheme } from '@mui/material'
+import { Box, CircularProgress, Typography } from '@mui/material'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { useAuth } from './context/auth'
 import MainLayout from './layouts/MainLayout'
-import DashboardPage from './pages/DashboardPage'
-import DepartmentsPage from './pages/DepartmentsPage'
-import DailyUpdatesPage from './pages/DailyUpdatesPage'
-import LoginPage from './pages/LoginPage'
-import NotificationsPage from './pages/NotificationsPage'
-import ProjectsPage from './pages/ProjectsPage'
-import TasksPage from './pages/TasksPage'
-import UsersPage from './pages/UsersPage'
 import ErrorBoundary from './components/ErrorBoundary'
 import ProtectedRoute from './routes/ProtectedRoute'
 import './App.css'
+
+const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+const DepartmentsPage = lazy(() => import('./pages/DepartmentsPage'))
+const DailyUpdatesPage = lazy(() => import('./pages/DailyUpdatesPage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage'))
+const ProjectsPage = lazy(() => import('./pages/ProjectsPage'))
+const TasksPage = lazy(() => import('./pages/TasksPage'))
+const UsersPage = lazy(() => import('./pages/UsersPage'))
+const ActivityLogPage = lazy(() => import('./pages/ActivityLogPage'))
 
 const theme = createTheme({
   palette: {
@@ -40,49 +44,63 @@ function HomeRedirect() {
   return <Navigate to={user ? '/dashboard' : '/login'} replace />
 }
 
+function PageLoadingFallback() {
+  return (
+    <Box role="status" aria-label="Loading page" sx={{ minHeight: '50vh', display: 'grid', placeItems: 'center' }}>
+      <Box sx={{ display: 'grid', justifyItems: 'center', gap: 1 }}>
+        <CircularProgress size={32} />
+        <Typography variant="body2" color="text.secondary">Loading page…</Typography>
+      </Box>
+    </Box>
+  )
+}
+
 function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <BrowserRouter>
         <AuthProvider>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route element={<ProtectedRoute />}>
-              <Route element={<MainLayout />}>
-                <Route path="/dashboard" element={<DashboardPage />} />
-                <Route
-                  path="/departments"
-                  element={
-                    <ProtectedRoute roles={['SUPER_ADMIN', 'ADMIN']}>
-                      <DepartmentsPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/users"
-                  element={
-                    <ProtectedRoute roles={['SUPER_ADMIN', 'ADMIN']}>
-                      <UsersPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route path="/projects" element={<ProjectsPage />} />
-                <Route path="/tasks" element={<TasksPage />} />
-                <Route path="/daily-updates" element={<DailyUpdatesPage />} />
-                <Route
-                  path="/notifications"
-                  element={(
-                    <ErrorBoundary>
-                      <NotificationsPage />
-                    </ErrorBoundary>
-                  )}
-                />
+          <Suspense fallback={<PageLoadingFallback />}>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route element={<ProtectedRoute />}>
+                <Route element={<MainLayout />}>
+                  <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route
+                    path="/departments"
+                    element={
+                      <ProtectedRoute roles={['SUPER_ADMIN', 'ADMIN']}>
+                        <DepartmentsPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/users"
+                    element={
+                      <ProtectedRoute roles={['SUPER_ADMIN', 'ADMIN']}>
+                        <UsersPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route path="/projects" element={<ProjectsPage />} />
+                  <Route path="/tasks" element={<TasksPage />} />
+                  <Route path="/daily-updates" element={<DailyUpdatesPage />} />
+                  <Route path="/activity-logs" element={<ActivityLogPage />} />
+                  <Route
+                    path="/notifications"
+                    element={(
+                      <ErrorBoundary>
+                        <NotificationsPage />
+                      </ErrorBoundary>
+                    )}
+                  />
+                </Route>
               </Route>
-            </Route>
-            <Route path="/" element={<HomeRedirect />} />
-            <Route path="*" element={<HomeRedirect />} />
-          </Routes>
+              <Route path="/" element={<HomeRedirect />} />
+              <Route path="*" element={<HomeRedirect />} />
+            </Routes>
+          </Suspense>
         </AuthProvider>
       </BrowserRouter>
     </ThemeProvider>

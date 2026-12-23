@@ -28,6 +28,7 @@ import java.util.UUID;
 
 @Service
 public class TaskAttachmentService {
+    private static final long MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
     public static final String DOCX_CONTENT_TYPE =
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     private static final Map<String, String> ALLOWED_CONTENT_TYPES = Map.of(
@@ -134,7 +135,8 @@ public class TaskAttachmentService {
 
     public static String validateFile(MultipartFile file) {
         String fileName = file.getOriginalFilename();
-        if (file.isEmpty() || fileName == null || fileName.length() > 255) {
+        if (file.isEmpty() || file.getSize() > MAX_FILE_SIZE_BYTES
+                || fileName == null || fileName.length() > 255) {
             throw new BadRequestException("Only non-empty PDF, JPEG, PNG, and DOCX files are allowed");
         }
         String normalizedFileName = fileName.toLowerCase(Locale.ROOT);

@@ -54,7 +54,7 @@ public class ProjectDocumentController {
         return projectDocumentService.upload(projectId, file, principal.getUsername());
     }
 
-    @GetMapping("/{documentId}")
+    @GetMapping("/{documentId}/download")
     public ResponseEntity<Resource> download(
             @PathVariable Long projectId,
             @PathVariable Long documentId,

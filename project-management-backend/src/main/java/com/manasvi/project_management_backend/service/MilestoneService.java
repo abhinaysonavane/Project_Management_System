@@ -60,7 +60,7 @@ public class MilestoneService {
         milestone.setProject(project);
         applyRequest(milestone, request);
         Milestone saved = milestoneRepository.save(milestone);
-        activityLogService.log(actor, "MILESTONE", saved.getId(), "MILESTONE_CREATED", saved.getName());
+        activityLogService.log(actor, "PROJECT", projectId, "MILESTONE_CREATED", saved.getName());
         return toResponse(saved);
     }
 
@@ -77,7 +77,7 @@ public class MilestoneService {
         Milestone milestone = getMilestone(projectId, milestoneId);
         applyRequest(milestone, request);
         Milestone saved = milestoneRepository.save(milestone);
-        activityLogService.log(actor, "MILESTONE", saved.getId(), "MILESTONE_UPDATED", saved.getName());
+        activityLogService.log(actor, "PROJECT", projectId, "MILESTONE_UPDATED", saved.getName());
         return toResponse(saved);
     }
 
@@ -98,8 +98,8 @@ public class MilestoneService {
             Milestone saved = milestoneRepository.save(milestone);
             activityLogService.log(
                     actor,
-                    "MILESTONE",
-                    saved.getId(),
+                    "PROJECT",
+                    projectId,
                     request.completed() ? "MILESTONE_COMPLETED" : "MILESTONE_REOPENED",
                     saved.getName()
             );
@@ -114,7 +114,7 @@ public class MilestoneService {
         ensureCanWrite(actor, project);
         Milestone milestone = getMilestone(projectId, milestoneId);
         milestoneRepository.delete(milestone);
-        activityLogService.log(actor, "MILESTONE", milestoneId, "MILESTONE_DELETED", milestone.getName());
+        activityLogService.log(actor, "PROJECT", projectId, "MILESTONE_DELETED", milestone.getName());
     }
 
     private void applyRequest(Milestone milestone, MilestoneRequest request) {

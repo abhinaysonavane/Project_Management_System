@@ -419,6 +419,11 @@ export default function ProjectsPage() {
 
   const selectProjectDocument = (file) => {
     if (!file) return
+    if (file.size > 10 * 1024 * 1024) {
+      setDocumentFile(null)
+      showToast('Project documents must be 10 MB or smaller.', 'error')
+      return
+    }
     const extension = file.name.toLowerCase().split('.').pop()
     const expectedContentType = projectDocumentTypes[extension]
     if (!expectedContentType || file.type.toLowerCase() !== expectedContentType) {

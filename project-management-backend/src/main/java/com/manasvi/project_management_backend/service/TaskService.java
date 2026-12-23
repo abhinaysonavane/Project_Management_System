@@ -3,6 +3,7 @@ package com.manasvi.project_management_backend.service;
 import com.manasvi.project_management_backend.dto.TaskRequest;
 import com.manasvi.project_management_backend.dto.TaskResponse;
 import com.manasvi.project_management_backend.dto.TaskReviewRequest;
+import com.manasvi.project_management_backend.dto.TaskStatusHistoryResponse;
 import com.manasvi.project_management_backend.dto.TaskStatusUpdateRequest;
 import com.manasvi.project_management_backend.entity.Project;
 import com.manasvi.project_management_backend.entity.Task;
@@ -91,6 +92,27 @@ public class TaskService {
         Task task = getTask(id);
         ensureCanView(actor, task);
         return toResponse(task);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TaskStatusHistoryResponse> findStatusHistory(Long taskId, String actorEmail) {
+        User actor = getUserByEmail(actorEmail);
+        Task task = getTask(taskId);
+        ensureCanView(actor, task);
+        return taskStatusHistoryRepository.findByTask_IdOrderByCreatedAtAsc(taskId).stream()
+                .map(history -> {
+                    User changedBy = history.getChangedBy();
+                    return new TaskStatusHistoryResponse(
+                            history.getId(),
+                            history.getFromStatus(),
+                            history.getToStatus(),
+                            changedBy == null ? null : changedBy.getId(),
+                            changedBy == null ? "Former user" : changedBy.getFirstName() + " " + changedBy.getLastName(),
+                            history.getComment(),
+                            history.getCreatedAt()
+                    );
+                })
+                .toList();
     }
 
     @Transactional

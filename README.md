@@ -4,18 +4,18 @@
 
 ## 1. Project Overview & Current Status
 
-This repository contains a full-stack project management MVP for departments, users, projects, tasks, notifications, role-based workflows, and task-file attachments.
+This repository contains a full-stack project management system for departments, users, projects, tasks, milestones, project documents, comments, work updates, notifications, and role-based activity tracking.
 
 - **Frontend:** React 19, Vite 8, and Material UI
 - **Backend:** Spring Boot 4.1.2 REST API on Java 21
 - **Database:** MySQL 8.0
 - **Authentication:** Stateless JWT bearer authentication
 - **Authorization:** Method-level RBAC for `SUPER_ADMIN`, `ADMIN`, `PROJECT_MANAGER`, and `EMPLOYEE`
-- **Attachments:** PDF, JPEG, PNG, and DOCX uploads for assigned employee tasks
+- **Files:** PDF, JPEG, PNG, and DOCX task attachments and project documents, limited to 10 MB
 
 ### Current Handover Status
 
-The MVP implementation is complete. Automated backend and frontend test suites pass, the frontend production build and ESLint checks pass, and the repository has no pending application-code or SQL implementation changes. Some Phase 2 modules and production-readiness items remain as documented below.
+The project workflows, APIs, frontend views, automated tests, Docker Compose deployment, and CI checks are implemented. The schema was not changed for these features; it already contains the required tables. Review the operational notes below and replace all sample credentials before deployment.
 
 ## 2. Tech Stack & Repository Structure
 
@@ -39,6 +39,7 @@ Project_Management_System/
 │   ├── mvnw.cmd
 │   ├── pom.xml
 │   ├── .env.example
+│   ├── Dockerfile
 │   └── src/
 │       ├── main/java/com/manasvi/project_management_backend/
 │       │   ├── config/
@@ -54,6 +55,8 @@ Project_Management_System/
 │       └── test/java/
 ├── project-management-frontend/
 │   ├── package.json
+│   ├── Dockerfile
+│   ├── nginx.conf
 │   └── src/
 │       ├── components/
 │       ├── context/
@@ -62,6 +65,9 @@ Project_Management_System/
 │       ├── routes/
 │       ├── services/
 │       └── test/
+├── .github/workflows/ci.yml
+├── docker-compose.yml
+├── .env.example
 └── README.md
 ```
 
@@ -71,20 +77,26 @@ Project_Management_System/
 
 | Capability | SUPER_ADMIN | ADMIN | PROJECT_MANAGER | EMPLOYEE |
 |---|---:|---:|---:|---:|
-| Dashboard, projects, tasks, and notifications | Yes | Yes | Yes | Yes |
+| Dashboard, projects, tasks, notifications, activity log | Yes | Yes | Yes | Yes |
 | Departments: view | Yes | Yes | No | No |
 | Departments: create, update, delete | Yes | No | No | No |
 | Users: list, create, update, deactivate | Yes | Yes | No | No |
 | Projects: create or delete | Yes | Yes | No | No |
 | Projects: update | Yes | Yes | Assigned-manager projects | No |
 | Project team member add/remove/list | Yes | Yes | Yes | No |
+| Milestones: list | Yes | Yes | Assigned projects | Member projects |
+| Milestones: create/update/complete/delete | Yes | Yes | Assigned projects | No |
+| Project documents: list/download | Yes | Yes | Assigned projects | Member projects |
+| Project documents: upload/delete | Yes | Yes | Assigned projects | No |
+| Activity log | All activity | All activity | Assigned projects | Own/member/assigned activity |
+| Task status history | All tasks | All tasks | Assigned projects | Assigned tasks |
 | Tasks: create, update, delete | Yes | Yes | Yes | No |
 | Employee task status/progress update | No | No | No | Assigned tasks only |
 | Submit task for review / approve / request changes | Submit only as employee | No | Approve/request changes | Submit for review |
 | Task attachments: upload | No | No | No | Assigned tasks only |
 | Task attachments: list/download | Yes | Yes | Assigned project/tasks according to service rules | Assigned tasks only |
 
-The frontend displays Dashboard, Projects, Tasks, and Notifications to every authenticated role. Departments and Users are frontend-restricted to `SUPER_ADMIN` and `ADMIN`.
+The frontend displays Dashboard, Projects, Tasks, Activity Log, and Notifications to every authenticated role. Departments and Users are frontend-restricted to `SUPER_ADMIN` and `ADMIN`.
 
 ### Core Modules
 
@@ -93,9 +105,12 @@ The frontend displays Dashboard, Projects, Tasks, and Notifications to every aut
 - **Departments:** Department listing and Super Admin department CRUD.
 - **Users:** User creation and editing, role/department assignment, employee filtering, and user deactivation. The UI supports password updates during editing, but reactivation is not currently exposed.
 - **Projects:** Create/update/delete, status and priority, department and project manager assignment, team-member drawer, available/current member management, and date validation.
+- **Milestones and project documents:** Project milestones with completion tracking; project file upload, download, and deletion with role-aware controls.
+- **Comments and work updates:** Project/task comments and daily work updates.
 - **Project completion:** Automatically calculated from the percentage of tasks in `COMPLETED` status and stored in `completion_percentage`.
 - **Tasks:** Create, assign, update, delete, filter, track overdue work, update progress, submit for review, approve, and request changes.
 - **Notifications:** Notification feed and unread/read state.
+- **Activity and history:** Role-filtered activity log and task status transitions with timestamps, actor, and review remarks.
 - **Task attachments:** Employee upload for assigned tasks; list/download for authorized users. Allowed formats are `.pdf`, `.jpg`, `.jpeg`, `.png`, and `.docx`. Uploads are limited to 10 MB through Spring configuration, and extension plus MIME type must match an allowed pair.
 
 ## 4. Prerequisites
@@ -184,6 +199,7 @@ TASK_UPLOADS_DIR=uploads/tasks
 ```
 
 `application.properties` defaults `app.uploads.tasks-dir` to `uploads/tasks`, relative to the backend working directory. The backend creates task-specific subdirectories as needed.
+Project documents use `PROJECT_UPLOADS_DIR` (default `uploads/projects`).
 
 ### Running the Backend
 
@@ -207,6 +223,26 @@ npm run dev
 
 Open `http://localhost:5173`.
 
+### Docker Compose Setup
+
+From the repository root, copy the root template and replace every sample password/secret:
+
+```powershell
+Copy-Item .env.example .env
+$bytes = [byte[]]::new(32)
+[Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+[Convert]::ToBase64String($bytes)
+```
+
+Set `JWT_SECRET` to the generated Base64 value and set strong unique database passwords in `.env`. Then build and start the stack:
+
+```powershell
+docker compose up --build -d
+docker compose ps
+```
+
+Open `http://localhost:8081` (or the configured `FRONTEND_PORT`). MySQL initializes a fresh volume from `database/schema.sql` and `database/seed.sql`; subsequent starts reuse the named volumes. Backend task attachments and project documents persist in `backend_uploads`. To stop without deleting data, run `docker compose down`. Do not remove volumes unless you intend to delete the database and uploaded documents. Change the seeded administrator password before exposing the service.
+
 ### Default Seeded Login
 
 Use the seeded Super Admin account:
@@ -229,6 +265,12 @@ All endpoints use JSON unless otherwise noted. Except for login, requests requir
 | `/api/users` | Super Admin/Admin list/get/create/update/deactivate users |
 | `/api/projects` | List/get projects; create/delete for Super Admin/Admin; update for Super Admin/Admin/Project Manager; add/remove/list team members |
 | `/api/tasks` | List/get/create/update/delete tasks; employee status/progress updates; Project Manager approve/request changes |
+| `/api/projects/{projectId}/milestones` | List/create/update/complete/delete milestones |
+| `/api/projects/{projectId}/documents` | List/upload/delete project documents; `GET /{documentId}/download` |
+| `/api/activity-logs` | Read activity with optional `projectId`, `taskId`, and `userId` filters |
+| `/api/tasks/{taskId}/status-history` | Read task status transitions, actor, timestamps, and remarks |
+| `/api/projects/{projectId}/comments`, `/api/tasks/{taskId}/comments` | List and create project/task comments |
+| `/api/daily-updates` | List and create daily work updates |
 | `/api/tasks/{taskId}/attachments` | Employee upload; authorized list/download by attachment ID |
 | `/api/notifications` | List the authenticated user's notifications; mark a notification read |
 | `/api/reports/summary` | Role-aware dashboard project and task summary |
@@ -245,6 +287,8 @@ Representative task workflow endpoints:
 - `POST /api/tasks/{id}/approve`
 - `POST /api/tasks/{id}/request-changes`
 
+Project document uploads accept `.pdf`, `.jpg`, `.jpeg`, `.png`, and `.docx` up to 10 MB, with UUID-generated local storage names.
+
 ## 7. Testing & Build Verification
 
 ### Backend
@@ -255,7 +299,7 @@ From `project-management-backend`:
 .\mvnw.cmd test
 ```
 
-Expected result: Maven `BUILD SUCCESS`, with 10 tests run and 0 failures/errors/skips.
+Expected result: Maven `BUILD SUCCESS`, with 46 tests run and 0 failures/errors/skips.
 
 ### Frontend
 
@@ -269,11 +313,9 @@ npm run build
 
 Expected results:
 
-- `npm test`: 2 test files passed, 12 tests passed.
+- `npm test`: 7 test files passed, 40 tests passed.
 - `npm run lint`: ESLint completes with no reported errors.
-- `npm run build`: Vite production build succeeds.
-
-The build currently reports a bundle-size warning because one JavaScript chunk is larger than 500 kB.
+- `npm run build`: Vite production build succeeds with no chunk-size warnings above 500 kB. Routes are lazy-loaded and split into smaller chunks.
 
 ## 8. Known Limitations & Handover Notes
 
@@ -289,35 +331,17 @@ WHERE email = 'user@example.com';
 
 Password changes or account updates should only be performed by authorized administrators. For direct database password resets, use the application's BCrypt password encoder rather than inserting a plaintext password.
 
-### Schema-Only Phase 2 Modules
-
-`database/schema.sql` contains tables/entities for:
-
-- Comments
-- Milestones
-- Project/task documents
-- Daily work updates
-- Task status history
-- Activity logs
-
-Their complete APIs, UI workflows, and reporting views are pending. Some backend entity/repository support may exist, but do not treat these tables as completed end-user features.
-
 ### Operational and Production Readiness
 
-- Task attachments are stored on the local disk under `uploads/` or `TASK_UPLOADS_DIR`; object/cloud storage is not configured.
-- Database changes use manual SQL scripts. Flyway/Liquibase runtime migration management is not configured.
-- Docker, Docker Compose, and environment-specific production deployment configuration are not included.
-- There is no CI pipeline or end-to-end browser automation suite yet.
-- Vite reports a JavaScript chunk greater than 500 kB; route/component code splitting is pending.
-- Replace the seeded Super Admin credentials and configure secure production secrets before deployment.
+- Task attachments and project documents use local/container volume storage. For multi-instance deployments, configure shared/object storage and backups.
+- The database uses the checked-in schema/seed scripts on first Compose initialization; Flyway/Liquibase runtime migrations are not configured.
+- The Compose stack is a deployment baseline, not a substitute for TLS termination, secret management, monitoring, database backups, and environment-specific hardening.
+- CI runs backend tests, frontend tests, ESLint, and a production frontend build on pushes and pull requests. Browser end-to-end tests are not configured.
+- Replace the seeded Super Admin credentials and configure strong unique secrets before deployment.
 
 ## 9. Recommended Next Steps
 
-1. Implement full user reactivation and password-reset flows with tested authorization.
-2. Add comments, daily work updates, milestones, and project/task document workflows.
-3. Add activity-log and task-status-history API/UI views.
-4. Add backend integration tests for controller authorization and frontend tests for remaining pages and role workflows.
-5. Introduce Flyway or another migration runner and add Docker/Docker Compose support.
-6. Move attachments to configurable object storage for production and add backup/restore procedures.
-7. Add CI for Maven tests, Vitest, ESLint, frontend builds, and end-to-end smoke tests.
-8. Split large frontend routes and tune production bundle chunking.
+1. Add user reactivation/password-reset workflows and broader controller integration tests.
+2. Introduce managed schema migrations and configure operational monitoring/backup/restore.
+3. Move uploads to shared/object storage for horizontally scaled deployments.
+4. Add browser end-to-end smoke tests and production-specific deployment hardening.
