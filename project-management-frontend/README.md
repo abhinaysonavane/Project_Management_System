@@ -1,21 +1,31 @@
 # Project Management System Frontend
 
-This module contains the React 19, Vite 8, and Material UI frontend for the Project Management System.
-
-It provides login, protected role-aware routes, dashboard KPIs, departments, users, projects, tasks, notifications, project team management, and task attachment controls.
+React.js 19, Vite 8, Material UI 9, `lucide-react`, and Axios frontend for the Project Management System. Authenticated routes expose role-aware dashboards, projects, tasks, milestones, project documents, comments, daily work updates, notifications, activity logs, and task status history.
 
 ## Local Development
 
-Use Node.js `^20.19.0` or `>=22.12.0`:
+Use Node.js `^20.19.0` or `>=22.12.0`. From this directory, install the lockfile dependencies and start Vite:
 
 ```powershell
-npm install
+npm ci
 npm run dev
 ```
 
-The frontend uses `http://localhost:5173` and expects the backend at `http://localhost:8080`.
+The frontend is available at `http://localhost:5173`. The API base URL defaults to `http://localhost:8080/api`; set `VITE_API_BASE_URL` in the Vite environment when using a different API origin. No frontend `.env.example` is present; do not commit local `.env` files.
 
-## Verification
+## Scripts
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Start the Vite development server |
+| `npm test` | Run Vitest tests |
+| `npm run lint` | Run ESLint |
+| `npm run build` | Create the production build in `dist/` |
+| `npm run preview` | Preview the production build locally |
+
+Routes use `React.lazy` and `Suspense`. The verified production build has no chunk-size warning above 500 kB; the largest JavaScript chunk is **375.54 kB**.
+
+## Tests
 
 ```powershell
 npm test
@@ -23,4 +33,14 @@ npm run lint
 npm run build
 ```
 
-See the root [README](../README.md) for complete setup, database, environment, API, RBAC, and handover documentation.
+The verified frontend suite contains **40 passing tests across 7 test files**, covering authentication/pages, users, notifications, project resources, comments/daily updates, task attachments, and activity/status history.
+
+## Docker and CI
+
+The frontend `Dockerfile` builds static assets with Node.js 22 and serves them from Nginx. [`nginx.conf`](nginx.conf) supports SPA history routes and proxies `/api/` to the Compose backend. From the repository root, set root `.env` values based on `.env.example` and run:
+
+```powershell
+docker compose up --build
+```
+
+The frontend is served at `http://localhost:8081` by default (`FRONTEND_PORT` can change the host port). GitHub Actions runs `npm ci`, `npm test`, `npm run lint`, and `npm run build` on pushes and pull requests. See [the root README](../README.md) for the complete application and deployment guide.

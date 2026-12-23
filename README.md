@@ -4,28 +4,30 @@
 
 ## 1. Project Overview & Current Status
 
-This repository contains a full-stack project management system for departments, users, projects, tasks, milestones, project documents, comments, work updates, notifications, and role-based activity tracking.
+This repository contains a full-stack project management system for departments, users, projects, tasks, milestones, project documents, comments, daily work updates, notifications, and role-based activity tracking.
 
-- **Frontend:** React 19, Vite 8, and Material UI
-- **Backend:** Spring Boot 4.1.2 REST API on Java 21
-- **Database:** MySQL 8.0
+- **Frontend:** React.js 19, Vite 8, Material UI, and `lucide-react`
+- **Backend:** Java 21, Spring Boot 4.1.2 REST API
+- **Database:** MySQL 8.0; H2 for the isolated Spring application-context test
 - **Authentication:** Stateless JWT bearer authentication
 - **Authorization:** Method-level RBAC for `SUPER_ADMIN`, `ADMIN`, `PROJECT_MANAGER`, and `EMPLOYEE`
 - **Files:** PDF, JPEG, PNG, and DOCX task attachments and project documents, limited to 10 MB
+- **Deployment:** Multi-stage backend/frontend Docker images, Nginx, Docker Compose, and GitHub Actions CI
 
-### Current Handover Status
+### Project Status
 
-The project workflows, APIs, frontend views, automated tests, Docker Compose deployment, and CI checks are implemented. The schema was not changed for these features; it already contains the required tables. Review the operational notes below and replace all sample credentials before deployment.
+The documented application workflows, APIs, frontend views, automated checks, and Compose deployment are implemented. The existing database schema includes the required feature tables and was not changed. Configure secrets and review the deployment checklist before exposing an instance.
 
 ## 2. Tech Stack & Repository Structure
 
 | Area | Technology |
 |---|---|
-| Frontend | React 19.3, React Router 7, Material UI 9, Lucide React, Axios, Vite 8 |
-| Backend | Spring Boot 4.1.2, Spring Web MVC, Spring Security, Spring Data JPA, Bean Validation |
-| Database | MySQL 8.0 |
+| Frontend | React.js 19.3, React Router 7, Material UI 9, `lucide-react`, Axios, Vite 8 |
+| Backend | Java 21, Spring Boot 4.1.2, Spring Web MVC, Spring Security, Spring Data JPA, Bean Validation |
+| Database | MySQL 8.0; H2 for an isolated application-context test |
 | Authentication | JWT with JJWT 0.12.6, BCrypt passwords, stateless sessions |
 | Testing | Maven/Surefire/JUnit 5/Mockito on the backend; Vitest and Testing Library on the frontend |
+| Containers and CI | Multi-stage Docker builds, Nginx, Docker Compose, GitHub Actions |
 
 ```text
 Project_Management_System/
@@ -80,7 +82,7 @@ Project_Management_System/
 | Dashboard, projects, tasks, notifications, activity log | Yes | Yes | Yes | Yes |
 | Departments: view | Yes | Yes | No | No |
 | Departments: create, update, delete | Yes | No | No | No |
-| Users: list, create, update, deactivate | Yes | Yes | No | No |
+| Users: list, create, edit, activate/deactivate | Yes | Yes | No | No |
 | Projects: create or delete | Yes | Yes | No | No |
 | Projects: update | Yes | Yes | Assigned-manager projects | No |
 | Project team member add/remove/list | Yes | Yes | Yes | No |
@@ -94,7 +96,7 @@ Project_Management_System/
 | Employee task status/progress update | No | No | No | Assigned tasks only |
 | Submit task for review / approve / request changes | Submit only as employee | No | Approve/request changes | Submit for review |
 | Task attachments: upload | No | No | No | Assigned tasks only |
-| Task attachments: list/download | Yes | Yes | Assigned project/tasks according to service rules | Assigned tasks only |
+| Task attachments: list/download | Yes | Yes | Assigned project | Assigned tasks only |
 
 The frontend displays Dashboard, Projects, Tasks, Activity Log, and Notifications to every authenticated role. Departments and Users are frontend-restricted to `SUPER_ADMIN` and `ADMIN`.
 
@@ -103,13 +105,13 @@ The frontend displays Dashboard, Projects, Tasks, Activity Log, and Notification
 - **Authentication:** Login, bearer JWT issuance, `/api/auth/me`, current-session loading, logout, and protected routes.
 - **Dashboard:** Role-aware project and task KPIs, overdue task count, recent activity, and project progress.
 - **Departments:** Department listing and Super Admin department CRUD.
-- **Users:** User creation and editing, role/department assignment, employee filtering, and user deactivation. The UI supports password updates during editing, but reactivation is not currently exposed.
+- **Users:** User creation/editing, role and department assignment, optional password reset through the edit flow (BCrypt encoded), and role-authorized activation/deactivation with `PATCH /api/users/{id}/status`.
 - **Projects:** Create/update/delete, status and priority, department and project manager assignment, team-member drawer, available/current member management, and date validation.
 - **Milestones and project documents:** Project milestones with completion tracking; project file upload, download, and deletion with role-aware controls.
 - **Comments and work updates:** Project/task comments and daily work updates.
 - **Project completion:** Automatically calculated from the percentage of tasks in `COMPLETED` status and stored in `completion_percentage`.
-- **Tasks:** Create, assign, update, delete, filter, track overdue work, update progress, submit for review, approve, and request changes.
-- **Notifications:** Notification feed and unread/read state.
+- **Tasks:** Create, assign, update, delete, filter, track overdue work, update progress, and use the `UNDER_REVIEW` → approve/request-changes manager review workflow.
+- **Notifications:** Notification feed and unread/read state; the page is protected by an error boundary and validates response payloads before rendering or updating state.
 - **Activity and history:** Role-filtered activity log and task status transitions with timestamps, actor, and review remarks.
 - **Task attachments:** Employee upload for assigned tasks; list/download for authorized users. Allowed formats are `.pdf`, `.jpg`, `.jpeg`, `.png`, and `.docx`. Uploads are limited to 10 MB through Spring configuration, and extension plus MIME type must match an allowed pair.
 
@@ -117,7 +119,7 @@ The frontend displays Dashboard, Projects, Tasks, Activity Log, and Notification
 
 | Requirement | Version |
 |---|---|
-| Java JDK | 21 or newer |
+| Java JDK | 21 |
 | Maven | Maven Wrapper included; use `mvnw.cmd` on Windows |
 | Node.js | `^20.19.0` or `>=22.12.0` for Vite 8 |
 | npm | npm supplied with the selected Node.js installation |
@@ -174,7 +176,7 @@ cd project-management-backend
 Copy-Item .env.example .env
 ```
 
-3. Edit `.env` and set:
+3. Edit `.env` using the actual local MySQL credentials and a newly generated JWT key:
 
 ```dotenv
 DB_URL=jdbc:mysql://localhost:3306/project_management_db
@@ -192,14 +194,14 @@ $bytes = [byte[]]::new(32)
 [Convert]::ToBase64String($bytes)
 ```
 
-Copy the generated value into `JWT_SECRET`. `JWT_EXPIRATION_MS` is 24 hours in milliseconds. The optional task-upload setting is:
+Copy the generated value into `JWT_SECRET`. `JWT_EXPIRATION_MS` is 24 hours in milliseconds. Optional file storage settings are:
 
 ```dotenv
 TASK_UPLOADS_DIR=uploads/tasks
+PROJECT_UPLOADS_DIR=uploads/projects
 ```
 
-`application.properties` defaults `app.uploads.tasks-dir` to `uploads/tasks`, relative to the backend working directory. The backend creates task-specific subdirectories as needed.
-Project documents use `PROJECT_UPLOADS_DIR` (default `uploads/projects`).
+`TASK_UPLOADS_DIR` and `PROJECT_UPLOADS_DIR` default to `uploads/tasks` and `uploads/projects`, respectively, relative to the backend working directory. The backend creates project/task-specific subdirectories as needed.
 
 ### Running the Backend
 
@@ -221,11 +223,11 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`.
+Open `http://localhost:5173`. The API base defaults to `http://localhost:8080/api`; set `VITE_API_BASE_URL` at Vite build/dev time to use another API base URL.
 
 ### Docker Compose Setup
 
-From the repository root, copy the root template and replace every sample password/secret:
+From the repository root, copy the root environment template and provide strong, unique database passwords and a generated JWT secret. `.env` is ignored by Git; never commit it.
 
 ```powershell
 Copy-Item .env.example .env
@@ -234,14 +236,13 @@ $bytes = [byte[]]::new(32)
 [Convert]::ToBase64String($bytes)
 ```
 
-Set `JWT_SECRET` to the generated Base64 value and set strong unique database passwords in `.env`. Then build and start the stack:
+Set `JWT_SECRET` to the generated Base64 value in `.env`, then build and start the stack:
 
 ```powershell
-docker compose up --build -d
-docker compose ps
+docker compose up --build
 ```
 
-Open `http://localhost:8081` (or the configured `FRONTEND_PORT`). MySQL initializes a fresh volume from `database/schema.sql` and `database/seed.sql`; subsequent starts reuse the named volumes. Backend task attachments and project documents persist in `backend_uploads`. To stop without deleting data, run `docker compose down`. Do not remove volumes unless you intend to delete the database and uploaded documents. Change the seeded administrator password before exposing the service.
+Open `http://localhost:8081` (or the configured `FRONTEND_PORT`). `docker-compose.yml` builds the backend and frontend using their respective multi-stage `Dockerfile`s; Nginx serves the SPA and proxies `/api/` requests to the backend. MySQL initializes a fresh volume from `database/schema.sql` and `database/seed.sql`; initialization scripts run only when the database volume is first created. Database contents and uploaded documents persist in named volumes. Stop services with `docker compose down`; do not remove volumes unless you intend to delete persisted data.
 
 ### Default Seeded Login
 
@@ -262,15 +263,15 @@ All endpoints use JSON unless otherwise noted. Except for login, requests requir
 |---|---|
 | `/api/auth` | `POST /api/auth/login`; `GET /api/auth/me` |
 | `/api/departments` | List/get departments; Super Admin create/update/delete |
-| `/api/users` | Super Admin/Admin list/get/create/update/deactivate users |
+| `/api/users` | Super Admin/Admin list/get/create/update users; `PATCH /{id}/status` activates or deactivates (`{"active":true|false}`); `PATCH /{id}/deactivate` deactivates |
 | `/api/projects` | List/get projects; create/delete for Super Admin/Admin; update for Super Admin/Admin/Project Manager; add/remove/list team members |
 | `/api/tasks` | List/get/create/update/delete tasks; employee status/progress updates; Project Manager approve/request changes |
-| `/api/projects/{projectId}/milestones` | List/create/update/complete/delete milestones |
-| `/api/projects/{projectId}/documents` | List/upload/delete project documents; `GET /{documentId}/download` |
+| `/api/projects/{projectId}/milestones` | List/create/update/delete milestones; `PATCH /{milestoneId}` (or `/completion`) toggles completion |
+| `/api/projects/{projectId}/documents` | List/upload/delete project documents; `GET /{documentId}/download` downloads a document |
 | `/api/activity-logs` | Read activity with optional `projectId`, `taskId`, and `userId` filters |
 | `/api/tasks/{taskId}/status-history` | Read task status transitions, actor, timestamps, and remarks |
 | `/api/projects/{projectId}/comments`, `/api/tasks/{taskId}/comments` | List and create project/task comments |
-| `/api/daily-updates` | List and create daily work updates |
+| `/api/daily-updates` | List and create daily work updates (the actual controller route; not `/api/daily-work-updates`) |
 | `/api/tasks/{taskId}/attachments` | Employee upload; authorized list/download by attachment ID |
 | `/api/notifications` | List the authenticated user's notifications; mark a notification read |
 | `/api/reports/summary` | Role-aware dashboard project and task summary |
@@ -288,6 +289,7 @@ Representative task workflow endpoints:
 - `POST /api/tasks/{id}/request-changes`
 
 Project document uploads accept `.pdf`, `.jpg`, `.jpeg`, `.png`, and `.docx` up to 10 MB, with UUID-generated local storage names.
+Project comments are available to administrators and project managers; task comments are available to all four roles subject to task-level access checks. Only employees create daily work updates; authorized roles can list updates subject to service-level RBAC.
 
 ## 7. Testing & Build Verification
 
@@ -300,6 +302,13 @@ From `project-management-backend`:
 ```
 
 Expected result: Maven `BUILD SUCCESS`, with 46 tests run and 0 failures/errors/skips.
+The suite includes Mockito service tests, `ControllerAuthorizationTest`, and a Spring context test configured with an isolated in-memory H2 database.
+
+Backend packaging can also be verified with:
+
+```powershell
+.\mvnw.cmd -DskipTests package
+```
 
 ### Frontend
 
@@ -317,31 +326,16 @@ Expected results:
 - `npm run lint`: ESLint completes with no reported errors.
 - `npm run build`: Vite production build succeeds with no chunk-size warnings above 500 kB. Routes are lazy-loaded and split into smaller chunks.
 
-## 8. Known Limitations & Handover Notes
+## 8. CI and Production Deployment Notes
 
-### User Reactivation / Password Reset UI
+`.github/workflows/ci.yml` runs on pushes and pull requests. It uses Java 21 for `./mvnw test`, then Node.js 22 with `npm ci`, `npm test`, `npm run lint`, and `npm run build`.
 
-The `UserUpdateRequest` backend can change a password, and the Edit User modal can submit password updates, but a full reactivation workflow is not currently connected to the UI. Once a user is deactivated (`active = 0`), reactivate it directly in MySQL:
+React routes are loaded with `React.lazy` and `Suspense`. The verified largest production JavaScript chunk is **375.54 kB**, below Vite's 500 kB warning threshold.
 
-```sql
-UPDATE users
-SET active = 1
-WHERE email = 'user@example.com';
-```
+Before a production deployment:
 
-Password changes or account updates should only be performed by authorized administrators. For direct database password resets, use the application's BCrypt password encoder rather than inserting a plaintext password.
-
-### Operational and Production Readiness
-
-- Task attachments and project documents use local/container volume storage. For multi-instance deployments, configure shared/object storage and backups.
-- The database uses the checked-in schema/seed scripts on first Compose initialization; Flyway/Liquibase runtime migrations are not configured.
-- The Compose stack is a deployment baseline, not a substitute for TLS termination, secret management, monitoring, database backups, and environment-specific hardening.
-- CI runs backend tests, frontend tests, ESLint, and a production frontend build on pushes and pull requests. Browser end-to-end tests are not configured.
-- Replace the seeded Super Admin credentials and configure strong unique secrets before deployment.
-
-## 9. Recommended Next Steps
-
-1. Add user reactivation/password-reset workflows and broader controller integration tests.
-2. Introduce managed schema migrations and configure operational monitoring/backup/restore.
-3. Move uploads to shared/object storage for horizontally scaled deployments.
-4. Add browser end-to-end smoke tests and production-specific deployment hardening.
+- Change the seeded Super Admin password (`superadmin@manasvi.com` / `SuperAdmin@123`) immediately.
+- Use strong, unique secrets and keep `.env` out of version control.
+- Terminate TLS at an appropriately configured reverse proxy/load balancer, and configure monitoring and database backups.
+- The Compose setup persists MySQL data and local uploads in Docker volumes. Back these up; use shared/object storage if running multiple backend instances.
+- Apply the additive V2/V3 SQL migrations only when upgrading databases that do not yet contain those changes. For a fresh database use the current `schema.sql`, then `seed.sql`; runtime Flyway/Liquibase migrations are not configured.
